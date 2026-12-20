@@ -268,8 +268,13 @@
                         <span class="font-medium">Ordre d'affichage :</span>
                         <select id="sort-mode-select" onchange="changeSortMode(this.value)" class="px-2.5 py-1.5 rounded-lg bg-linen border border-sand text-ink font-medium focus:outline-none focus:ring-2 focus:ring-terracotta/40">
                             <option value="date">Par date (chronologique)</option>
+                            <option value="featured">Coup de cœur de la créatrice</option>
                             <option value="custom">Ordre personnalisé (glisser-déposer)</option>
                         </select>
+                        <button type="button" id="use-as-custom-btn" onclick="applyCurrentSortAsCustom()" class="hidden px-3 py-1.5 rounded-lg border border-terracotta/40 bg-terracotta/10 text-terracotta hover:bg-terracotta hover:text-white text-xs font-medium transition flex items-center gap-1.5" title="Copier cet ordre dans la mise en page manuelle">
+                            <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                            <span>Partir de cet ordre en manuel</span>
+                        </button>
                         <button type="button" id="layout-lock-btn" onclick="toggleLayoutLock()" class="hidden px-3 py-1.5 rounded-lg border text-xs font-medium transition flex items-center gap-1.5">
                             <i data-lucide="lock" class="w-3.5 h-3.5"></i>
                             <span>Mise en page verrouillée</span>
@@ -854,6 +859,17 @@
             const arr = [...posts];
             if (sortMode === 'custom') {
                 return arr.sort((a, b) => (a.orderIndex ?? 9999) - (b.orderIndex ?? 9999));
+            }
+            if (sortMode === 'featured') {
+                return arr.sort((a, b) => {
+                    const favA = a.isFeatured ? 1 : 0;
+                    const favB = b.isFeatured ? 1 : 0;
+                    if (favA !== favB) return favB - favA;
+                    const dateA = a.dateISO || '';
+                    const dateB = b.dateISO || '';
+                    if (dateA && dateB && dateA !== dateB) return dateB.localeCompare(dateA);
+                    return (b.createdAt || 0) - (a.createdAt || 0);
+                });
             }
             return arr.sort((a, b) => {
                 const dateA = a.dateISO || '';
@@ -2501,7 +2517,11 @@
         // --- GESTION DU TRI PERSONNALISÉ (GLISSER-DÉPOSER & VERROUILLAGE) ---
         function updateLayoutLockUI() {
             const btn = document.getElementById('layout-lock-btn');
+            const copyBtn = document.getElementById('use-as-custom-btn');
             const hint = document.getElementById('sort-mode-hint');
+            if (copyBtn) {
+                copyBtn.classList.toggle('hidden', sortMode === 'custom');
+            }
             if (btn) {
                 btn.classList.toggle('hidden', sortMode !== 'custom');
                 if (isLayoutLocked) {
@@ -2513,8 +2533,10 @@
                 }
             }
             if (hint) {
-                if (sortMode !== 'custom') {
-                    hint.textContent = "Passez en « Ordre personnalisé » pour figer ou réorganiser votre mise en page.";
+                if (sortMode === 'featured') {
+                    hint.textContent = "Vos « Coups de cœur » apparaissent en premier. Cliquez sur « Partir de cet ordre en manuel » pour ajuster librement.";
+                } else if (sortMode !== 'custom') {
+                    hint.textContent = "Passez en « Coup de cœur » ou « Ordre personnalisé » pour organiser votre mise en page.";
                 } else if (isLayoutLocked) {
                     hint.textContent = "Mise en page verrouillée. Les nouveaux articles s'ajoutent en première position.";
                 } else {
@@ -2524,6 +2546,38 @@
             lucide.createIcons();
         }
 
+        async function applyCurrentSortAsCustom() {
+            const sorted = getSortedPosts();
+            const updates = sorted.map((p, i) => {
+                p.orderIndex = i;
+                return { id: p.id, orderIndex: i };
+            });
+
+            sortMode = 'custom';
+            isLayoutLocked = false;
+            const select = document.getElementById('sort-mode-select');
+            if (select) select.value = 'custom';
+
+            updateLayoutLockUI();
+            renderPosts();
+            renderBook();
+
+            if (window.saveSortModeToCloud) {
+                try {
+                    await window.saveSortModeToCloud('custom');
+                } catch (err) {
+                    console.error("Erreur sauvegarde mode de tri :", err);
+                }
+            }
+            if (window.savePostsOrderToCloud && updates.length > 0) {
+                try {
+                    await window.savePostsOrderToCloud(updates);
+                } catch (err) {
+                    console.error("Erreur sauvegarde de l'ordre :", err);
+                }
+            }
+        }
+
         function toggleLayoutLock() {
             isLayoutLocked = !isLayoutLocked;
             updateLayoutLockUI();
@@ -2531,7 +2585,7 @@
         }
 
         async function changeSortMode(mode) {
-            sortMode = mode === 'custom' ? 'custom' : 'date';
+            sortMode = (mode === 'custom' || mode === 'featured') ? mode : 'date';
             if (sortMode === 'custom') isLayoutLocked = true;
             updateLayoutLockUI();
             renderPosts();
