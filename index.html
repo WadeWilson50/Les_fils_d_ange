@@ -797,7 +797,9 @@
                             pattern,
                             story,
                             image: finalImages[0],
-                            images: finalImages
+                            images: finalImages,
+                            includeInBook: existing.includeInBook ?? true,
+                            comments: Array.isArray(existing.comments) ? existing.comments : []
                         };
 
                         if (window.updatePostInCloud) {
@@ -1131,7 +1133,7 @@
                         <div class="mt-auto pt-3 border-t border-sand flex items-center justify-between text-xs text-stone-500">
                             <span class="truncate max-w-[65%]">${post.fabric}</span>
                             <span class="flex items-center gap-1 text-terracotta font-medium">
-                                <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> ${post.comments.length}
+                                <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> ${(post.comments || []).length}
                             </span>
                         </div>
                     </div>
@@ -1192,13 +1194,14 @@
             document.getElementById('modal-fabric').textContent = post.fabric;
             document.getElementById('modal-pattern').textContent = post.pattern;
             document.getElementById('modal-story').textContent = post.story;
-            document.getElementById('modal-comments-count').textContent = post.comments.length;
+            const comments = Array.isArray(post.comments) ? post.comments : [];
+            document.getElementById('modal-comments-count').textContent = comments.length;
 
             const list = document.getElementById('modal-comments-list');
-            if (post.comments.length === 0) {
+            if (comments.length === 0) {
                 list.innerHTML = `<p class="text-xs text-stone-400 italic">Soyez la première à laisser un petit mot sur cette création.</p>`;
             } else {
-                list.innerHTML = post.comments.map(c => `
+                list.innerHTML = comments.map(c => `
                     <div class="bg-linen rounded-xl p-3 border border-sand">
                         <div class="flex items-center justify-between text-xs mb-1">
                             <span class="font-semibold text-ink">${c.author}</span>
