@@ -99,9 +99,7 @@
                 </div>
             </div>
 
-            <div class="mt-6 pt-5 border-t border-sand text-center text-xs text-stone-500">
-                Connexion sécurisée exclusivement via votre compte Google.
-            </div>
+            <div id="copy-toast" class="hidden text-center text-xs text-sage font-medium mt-3 p-2 rounded-lg border border-transparent">Modifications enregistrées !</div>
         </div>
     </div>
 
@@ -943,22 +941,32 @@
         }
 
         async function saveHomeTexts() {
-            homeTexts = {
-                welcomeText: document.getElementById('edit-welcome-text').value.trim() || homeTexts.welcomeText,
-                journalSubtitle: document.getElementById('edit-journal-subtitle').value.trim() || homeTexts.journalSubtitle,
-                journalTitle: document.getElementById('edit-journal-title').value.trim() || homeTexts.journalTitle
-            };
-            applyHomeTexts();
-            if (window.saveHomeTextsToCloud) {
-                await window.saveHomeTextsToCloud(homeTexts);
+            const btn = document.querySelector('#invite-modal button[onclick="saveHomeTexts()"]');
+            const originalText = btn ? btn.textContent : 'Enregistrer les textes';
+            try {
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = 'Enregistrement...';
+                }
+                homeTexts = {
+                    welcomeText: document.getElementById('edit-welcome-text').value.trim() || homeTexts.welcomeText,
+                    journalSubtitle: document.getElementById('edit-journal-subtitle').value.trim() || homeTexts.journalSubtitle,
+                    journalTitle: document.getElementById('edit-journal-title').value.trim() || homeTexts.journalTitle
+                };
+                applyHomeTexts();
+                if (window.saveHomeTextsToCloud) {
+                    await window.saveHomeTextsToCloud(homeTexts);
+                }
+                showSettingsToast("Textes d'accueil enregistrés !", false);
+            } catch (err) {
+                console.error("Erreur lors de la sauvegarde des textes d'accueil :", err);
+                showSettingsToast("Erreur Firebase : " + (err && err.message ? err.message : "impossible d'enregistrer."), true);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = originalText;
+                }
             }
-            const toast = document.getElementById('copy-toast');
-            toast.textContent = "Textes d'accueil enregistrés !";
-            toast.classList.remove('hidden');
-            setTimeout(() => {
-                toast.classList.add('hidden');
-                toast.textContent = "Code copié dans le presse-papier !";
-            }, 2200);
         }
 
         // --- GESTION CONNEXION & RÔLES ---
@@ -1442,12 +1450,14 @@
             showSettingsToast("Accès retiré.");
         }
 
-        function showSettingsToast(msg) {
+        function showSettingsToast(msg, isError = false) {
             const toast = document.getElementById('copy-toast');
             if (!toast) return;
             toast.textContent = msg;
-            toast.classList.remove('hidden');
-            setTimeout(() => toast.classList.add('hidden'), 2200);
+            toast.className = isError
+                ? 'text-center text-xs font-medium mt-3 p-2.5 rounded-lg border bg-red-50 border-red-200 text-red-700'
+                : 'text-center text-xs font-medium mt-3 p-2.5 rounded-lg border bg-emerald-50 border-emerald-200 text-emerald-700';
+            setTimeout(() => toast.classList.add('hidden'), isError ? 5000 : 2500);
         }
 
         function openInviteModal() {
@@ -1667,13 +1677,11 @@
             };
 
             window.saveHomeTextsToCloud = async (texts) => {
-                if (!currentAuthUser) return;
-                try {
-                    const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
-                    await setDoc(settingsDoc, { homeTexts: texts }, { merge: true });
-                } catch (err) {
-                    console.error("Erreur lors de la sauvegarde des textes d'accueil :", err);
+                if (!currentAuthUser) {
+                    throw new Error("Vous n'êtes pas connecté(e) à Google.");
                 }
+                const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
+                await setDoc(settingsDoc, { homeTexts: texts }, { merge: true });
             };
 
             window.saveAllowedEmailsToCloud = async (emails) => {
