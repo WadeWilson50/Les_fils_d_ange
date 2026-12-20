@@ -807,6 +807,111 @@
                 });
             }
 
+            // Soumission du formulaire de création / modification d'une fiche
+            const postForm = document.getElementById('post-form');
+            if (postForm) {
+                postForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const submitBtn = document.getElementById('form-submit-btn');
+                    const submitSpan = submitBtn ? submitBtn.querySelector('span') : null;
+                    const statusEl = document.getElementById('post-form-status');
+                    const originalLabel = submitSpan ? submitSpan.textContent : 'Enregistrer';
+
+                    const editingId = document.getElementById('editing-post-id').value.trim();
+                    const title = document.getElementById('post-title').value.trim();
+                    const category = document.getElementById('post-category').value;
+                    const fabric = document.getElementById('post-fabric').value.trim() || 'Non précisé';
+                    const pattern = document.getElementById('post-pattern').value.trim() || 'Non précisé';
+                    const dateISO = document.getElementById('post-date-input').value || getTodayISO();
+                    const date = formatDateFR(dateISO);
+                    const story = document.getElementById('post-story').value.trim();
+
+                    const images = uploadedImages.length > 0
+                        ? [...uploadedImages]
+                        : ['https://placehold.co/800x600/EAE3D9/4A4238?text=Creation+Couture'];
+
+                    try {
+                        if (submitBtn) submitBtn.disabled = true;
+                        if (submitSpan) submitSpan.textContent = 'Enregistrement...';
+                        if (statusEl) {
+                            statusEl.textContent = 'Enregistrement en cours...';
+                            statusEl.className = 'text-xs rounded-xl p-3 border bg-sand/50 border-sand text-stone-700';
+                        }
+
+                        if (editingId) {
+                            const existing = posts.find(p => p.id === editingId);
+                            const updatedFields = {
+                                title,
+                                category,
+                                fabric,
+                                pattern,
+                                dateISO,
+                                date,
+                                story,
+                                image: images[0],
+                                images,
+                                includeInBook: existing ? Boolean(existing.includeInBook) : true,
+                                comments: existing && Array.isArray(existing.comments) ? existing.comments : [],
+                                orderIndex: existing && typeof existing.orderIndex === 'number' ? existing.orderIndex : 0
+                            };
+
+                            if (existing) {
+                                Object.assign(existing, updatedFields);
+                            }
+
+                            if (window.updatePostInCloud) {
+                                await window.updatePostInCloud(editingId, updatedFields);
+                            }
+                        } else {
+                            const newPost = {
+                                title,
+                                category,
+                                fabric,
+                                pattern,
+                                dateISO,
+                                date,
+                                story,
+                                image: images[0],
+                                images,
+                                includeInBook: true,
+                                comments: [],
+                                orderIndex: posts.length,
+                                createdAt: Date.now()
+                            };
+
+                            if (window.savePostToCloud) {
+                                await window.savePostToCloud(newPost);
+                            } else {
+                                posts.unshift({ id: 'p_' + Date.now(), ...newPost });
+                            }
+                        }
+
+                        renderPosts();
+                        renderBook();
+
+                        if (statusEl) {
+                            statusEl.textContent = editingId ? 'Modifications enregistrées !' : 'Création publiée !';
+                            statusEl.className = 'text-xs rounded-xl p-3 border bg-emerald-50 border-emerald-200 text-emerald-700';
+                        }
+
+                        setTimeout(() => {
+                            if (statusEl) statusEl.classList.add('hidden');
+                            resetPostForm();
+                            switchTab('blog');
+                        }, 800);
+                    } catch (err) {
+                        console.error("Erreur lors de l'enregistrement de la fiche :", err);
+                        if (statusEl) {
+                            statusEl.textContent = "Impossible d'enregistrer : " + (err && err.message ? err.message : "vérifiez Firebase.");
+                            statusEl.className = 'text-xs rounded-xl p-3 border bg-red-50 border-red-200 text-red-700';
+                        }
+                    } finally {
+                        if (submitBtn) submitBtn.disabled = false;
+                        if (submitSpan) submitSpan.textContent = originalLabel;
+                    }
+                });
+            }
+
             // Envoi d'un commentaire
             const commentForm = document.getElementById('comment-form');
             if (commentForm) {
