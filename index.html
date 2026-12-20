@@ -1357,6 +1357,118 @@
             document.getElementById('app-shell').classList.add('hidden');
             document.getElementById('auth-screen').classList.remove('hidden');
         }
+
+        // --- NAVIGATION ENTRE LES ONGLETS (Journal / Book / Publier) ---
+        function switchTab(tab) {
+            const views = ['blog', 'book', 'add'];
+            views.forEach(v => {
+                const el = document.getElementById(`view-${v}`);
+                if (el) el.classList.toggle('hidden', v !== tab);
+            });
+
+            // Style boutons Desktop
+            views.forEach(v => {
+                const btn = document.getElementById(`nav-${v}`);
+                if (!btn) return;
+                if (v === tab) {
+                    btn.classList.add('bg-white', 'text-terracotta', 'shadow-sm');
+                    btn.classList.remove('text-stone-600');
+                } else {
+                    btn.classList.remove('bg-white', 'text-terracotta', 'shadow-sm');
+                    btn.classList.add('text-stone-600');
+                }
+            });
+
+            // Style boutons Mobile
+            views.forEach(v => {
+                const btn = document.getElementById(`mob-${v}`);
+                if (!btn) return;
+                if (v === tab) {
+                    btn.classList.add('text-terracotta');
+                    btn.classList.remove('text-stone-500');
+                } else {
+                    btn.classList.remove('text-terracotta');
+                    btn.classList.add('text-stone-500');
+                }
+            });
+
+            if (tab === 'blog') renderPosts();
+            if (tab === 'book') renderBook();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            lucide.createIcons();
+        }
+
+        // --- CARROUSEL & PRÉVISUALISATION DES PHOTOS ---
+        function changeCardImage(postId, delta, event) {
+            if (event) event.stopPropagation();
+            const post = posts.find(p => p.id === postId);
+            if (!post) return;
+            const imgs = (post.images && post.images.length > 0) ? post.images : [post.image];
+            if (imgs.length <= 1) return;
+            const current = cardImageIndices[postId] || 0;
+            const next = (current + delta + imgs.length) % imgs.length;
+            cardImageIndices[postId] = next;
+            const imgEl = document.getElementById(`card-img-${postId}`);
+            if (imgEl) imgEl.src = imgs[next];
+            const counterEl = document.getElementById(`card-img-counter-${postId}`);
+            if (counterEl) {
+                const span = counterEl.querySelector('span');
+                if (span) span.textContent = `${next + 1} / ${imgs.length}`;
+            }
+        }
+
+        function updateModalMainImage() {
+            const imgEl = document.getElementById('modal-image');
+            if (imgEl && modalCurrentImages[modalCurrentImageIndex]) {
+                imgEl.src = modalCurrentImages[modalCurrentImageIndex];
+            }
+        }
+
+        function selectModalImage(index) {
+            modalCurrentImageIndex = index;
+            updateModalMainImage();
+            const thumbs = document.getElementById('modal-thumbnails');
+            if (!thumbs) return;
+            Array.from(thumbs.children).forEach((btn, i) => {
+                btn.classList.toggle('border-terracotta', i === index);
+                btn.classList.toggle('border-transparent', i !== index);
+                btn.classList.toggle('opacity-70', i !== index);
+            });
+        }
+
+        function renderImagesPreview() {
+            const grid = document.getElementById('images-preview-grid');
+            if (!grid) return;
+            if (!uploadedImages || uploadedImages.length === 0) {
+                grid.classList.add('hidden');
+                grid.innerHTML = '';
+                return;
+            }
+            grid.classList.remove('hidden');
+            grid.innerHTML = uploadedImages.map((src, i) => `
+                <div class="relative rounded-xl overflow-hidden border-2 ${i === 0 ? 'border-terracotta' : 'border-sand'} bg-linen aspect-[4/3] group">
+                    <img src="${src}" alt="Aperçu ${i + 1}" class="w-full h-full object-contain">
+                    ${i === 0 ? `<span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-terracotta text-white text-[10px] font-medium shadow">Couverture</span>` : `<button type="button" onclick="setCoverImage(${i})" class="absolute bottom-1.5 left-1.5 right-1.5 py-1 rounded-lg bg-ink/75 hover:bg-terracotta text-white text-[10px] font-medium transition">Couverture ?</button>`}
+                    <button type="button" onclick="removeUploadedImage(${i})" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white/90 hover:bg-red-600 hover:text-white text-ink shadow flex items-center justify-center transition" title="Retirer">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function setCoverImage(index) {
+            if (index <= 0 || index >= uploadedImages.length) return;
+            const [selected] = uploadedImages.splice(index, 1);
+            uploadedImages.unshift(selected);
+            renderImagesPreview();
+        }
+
+        function removeUploadedImage(index) {
+            uploadedImages.splice(index, 1);
+            renderImagesPreview();
+        }
+
         function clearSearch() {
             searchQuery = '';
             const searchInput = document.getElementById('search-input');
