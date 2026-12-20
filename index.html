@@ -185,6 +185,14 @@
                             <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
                         </svg>
                     </a>
+                    <button type="button" onclick="openContactModal()" class="px-3 py-2 rounded-full bg-white border border-sand text-xs text-stone-600 hover:text-terracotta hover:border-terracotta/40 transition flex items-center gap-1.5" title="Contacter la créatrice">
+                        <i data-lucide="mail" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Contacter</span>
+                    </button>
+                    <button type="button" id="admin-requests-btn" onclick="openRequestsModal()" class="admin-only hidden relative p-2.5 rounded-full bg-white border border-sand text-stone-600 hover:text-terracotta hover:border-terracotta/40 transition" title="Demandes de créations">
+                        <i data-lucide="inbox" class="w-4 h-4"></i>
+                        <span id="requests-unread-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-terracotta text-white text-[10px] font-bold flex items-center justify-center shadow">0</span>
+                    </button>
                     <button type="button" id="toggle-guest-view-btn" onclick="toggleGuestPreview()" class="admin-only hidden px-3 py-2 rounded-full bg-white border border-sand text-xs text-stone-600 hover:text-terracotta hover:border-terracotta/40 transition flex items-center gap-1.5" title="Voir le site comme une invitée">
                         <i data-lucide="eye" class="w-4 h-4"></i>
                         <span class="hidden sm:inline">Vue invitée</span>
@@ -231,11 +239,7 @@
                     </div>
                     <!-- Filtres par catégorie -->
                     <div id="category-filters" class="flex flex-wrap gap-2">
-                        <button data-cat="Toutes" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-ink text-white transition">Toutes</button>
-                        <button data-cat="Vêtements" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-sand text-stone-600 hover:border-terracotta transition">Vêtements</button>
-                        <button data-cat="Accessoires" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-sand text-stone-600 hover:border-terracotta transition">Accessoires</button>
-                        <button data-cat="Déco" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-sand text-stone-600 hover:border-terracotta transition">Déco</button>
-                        <button data-cat="Sacs" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-sand text-stone-600 hover:border-terracotta transition">Sacs</button>
+                        <!-- Généré dynamiquement par JS -->
                     </div>
                 </div>
 
@@ -444,12 +448,19 @@
                             <button type="button" onclick="startEditPost(activePostId)" class="px-2.5 py-1 rounded-full bg-linen border border-sand hover:border-terracotta hover:text-terracotta text-xs text-stone-600 transition flex items-center gap-1">
                                 <i data-lucide="pencil" class="w-3 h-3"></i> Modifier
                             </button>
-                            <button type="button" id="modal-delete-btn" onclick="deletePost(activePostId)" class="px-2.5 py-1 rounded-full bg-red-50 border border-red-100 hover:bg-red-100 text-xs text-red-600 transition flex items-center gap-1">
+                            <button type="button" id="modal-delete-btn" onclick="askDeletePost(activePostId)" class="px-2.5 py-1 rounded-full bg-red-50 border border-red-100 hover:bg-red-100 text-xs text-red-600 transition flex items-center gap-1">
                                 <i data-lucide="trash-2" class="w-3 h-3"></i> Supprimer
                             </button>
                         </div>
                     </div>
                     <h3 id="modal-title" class="font-serif text-2xl sm:text-3xl font-semibold text-ink mb-3"></h3>
+                    <div class="flex items-center gap-2 mb-3">
+                        <button type="button" id="modal-like-btn" onclick="toggleLike(activePostId, event)" class="px-3 py-1.5 rounded-full bg-linen border border-sand text-xs font-medium text-stone-600 hover:border-terracotta/50 transition flex items-center gap-1.5">
+                            <i data-lucide="heart" class="w-4 h-4"></i>
+                            <span id="modal-like-count">0</span>
+                            <span>J'aime</span>
+                        </button>
+                    </div>
                     <div class="flex flex-wrap gap-3 text-xs text-stone-600 bg-linen p-3 rounded-xl border border-sand mb-4">
                         <span class="flex items-center gap-1.5"><i data-lucide="layers" class="w-3.5 h-3.5 text-terracotta"></i> <span id="modal-fabric"></span></span>
                         <span class="flex items-center gap-1.5"><i data-lucide="store" class="w-3.5 h-3.5 text-terracotta"></i> <span id="modal-pattern"></span></span>
@@ -548,62 +559,102 @@
                 </button>
             </div>
 
+            <!-- Gestion des catégories personnalisables (Admin) -->
+            <div class="pt-4 mt-4 border-t border-sand space-y-2.5">
+                <div class="text-xs text-stone-500 uppercase tracking-wider font-medium">Catégories du blog</div>
+                <form onsubmit="addCategory(event)" class="flex gap-2">
+                    <input type="text" id="new-category-input" required placeholder="Ex: Enfants, Homme, Trousse..."
+                        class="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-linen border border-sand text-xs focus:outline-none focus:ring-2 focus:ring-terracotta/40">
+                    <button type="submit" class="px-3 py-1.5 rounded-lg bg-terracotta hover:bg-terracottaDark text-white text-xs font-medium transition shrink-0">
+                        Ajouter
+                    </button>
+                </form>
+                <div id="admin-categories-list" class="flex flex-wrap gap-1.5">
+                    <!-- Généré dynamiquement par JS -->
+                </div>
+            </div>
+
             <div id="copy-toast" class="hidden text-center text-xs text-sage font-medium mt-3">Modifications enregistrées !</div>
         </div>
     </div>
 
-    <!-- ==================== VISIONNEUSE PLEIN ÉCRAN (LIGHTBOX) ==================== -->
-    <div id="lightbox-modal" class="no-print hidden fixed inset-0 z-[60] bg-black/95 flex items-center justify-center p-4">
-        <button type="button" onclick="closeLightbox()" class="absolute top-4 right-4 z-10 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition" title="Fermer">
-            <i data-lucide="x" class="w-6 h-6"></i>
-        </button>
-
-        <button type="button" id="lightbox-prev" onclick="changeLightboxImage(-1)" class="hidden absolute left-3 sm:left-6 z-10 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition" title="Photo précédente">
-            <i data-lucide="chevron-left" class="w-6 h-6"></i>
-        </button>
-
-        <img id="lightbox-image" src="" alt="" class="max-w-full max-h-[88vh] object-contain rounded-lg select-none">
-
-        <button type="button" id="lightbox-next" onclick="changeLightboxImage(1)" class="hidden absolute right-3 sm:right-6 z-10 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition" title="Photo suivante">
-            <i data-lucide="chevron-right" class="w-6 h-6"></i>
-        </button>
-
-        <div id="lightbox-counter" class="absolute bottom-5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-white/15 text-white text-xs font-medium"></div>
-    </div>
-
-    <!-- ==================== MODALE AJUSTEMENT / RECADRAGE DU LOGO ==================== -->
-    <div id="logo-crop-modal" class="no-print hidden fixed inset-0 z-[70] bg-ink/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl fade-in relative text-center">
-            <button type="button" onclick="closeLogoCropModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-sand/70 text-ink flex items-center justify-center hover:bg-sand transition">
-                <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
-            <h3 class="font-serif text-xl font-semibold text-ink mb-1">Ajuster le logo</h3>
-            <p class="text-xs text-stone-500 mb-4">Déplacez l'image et zoomez pour la centrer dans le cercle.</p>
-
-            <!-- Aperçu circulaire interactif -->
-            <div class="flex justify-center mb-4">
-                <div class="relative w-56 h-56 rounded-full overflow-hidden border-4 border-sand bg-white shadow-inner cursor-move touch-none">
-                    <canvas id="logo-crop-canvas" width="448" height="448" class="w-full h-full block"></canvas>
-                </div>
+    <!-- ==================== MODALE CONFIRMATION DE SUPPRESSION ==================== -->
+    <div id="confirm-delete-modal" class="no-print hidden fixed inset-0 z-[75] bg-ink/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl fade-in text-center">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-red-50 text-red-600 flex items-center justify-center">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
             </div>
-
-            <!-- Contrôle du zoom -->
-            <div class="flex items-center gap-3 mb-5 px-2">
-                <i data-lucide="zoom-out" class="w-4 h-4 text-stone-400 shrink-0"></i>
-                <input id="logo-zoom-slider" type="range" min="0.4" max="3" step="0.02" value="1" class="flex-1 accent-[#C06C56] cursor-pointer">
-                <i data-lucide="zoom-in" class="w-4 h-4 text-stone-400 shrink-0"></i>
-            </div>
-
+            <h3 class="font-serif text-xl font-semibold text-ink mb-2">Supprimer cette création ?</h3>
+            <p id="confirm-delete-text" class="text-xs text-stone-500 mb-5">Cette action est définitive. La fiche et ses commentaires seront retirés du blog.</p>
             <div class="flex items-center gap-2">
-                <button type="button" onclick="centerLogoCrop()" class="px-3 py-2.5 rounded-xl bg-linen border border-sand text-xs text-stone-600 hover:bg-sand/60 transition">
-                    Centrer
-                </button>
-                <button type="button" onclick="closeLogoCropModal()" class="flex-1 py-2.5 rounded-xl border border-sand text-xs text-stone-600 hover:bg-sand/50 transition">
+                <button type="button" onclick="closeDeleteConfirmModal()" class="flex-1 py-2.5 rounded-xl border border-sand text-xs font-medium text-stone-600 hover:bg-sand/50 transition">
                     Annuler
                 </button>
-                <button type="button" id="save-cropped-logo-btn" onclick="confirmLogoCrop()" class="flex-1 py-2.5 rounded-xl bg-terracotta hover:bg-terracottaDark text-white text-xs font-medium shadow transition">
-                    Enregistrer
+                <button type="button" id="confirm-delete-yes-btn" onclick="confirmDeletePost()" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-medium shadow transition">
+                    Oui, supprimer
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODALE CONTACTER LA CRÉATRICE (INVITÉE) ==================== -->
+    <div id="contact-modal" class="no-print hidden fixed inset-0 z-50 bg-ink/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 shadow-2xl fade-in relative my-auto">
+            <button type="button" onclick="closeContactModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-sand/70 text-ink flex items-center justify-center hover:bg-sand transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+            <p class="text-xs uppercase tracking-widest text-terracotta font-semibold mb-1">Demande sur mesure</p>
+            <h3 class="font-serif text-2xl font-semibold text-ink mb-1 pr-8">Contacter la créatrice</h3>
+            <p class="text-xs text-stone-500 mb-4">Envie d'une création personnalisée ? Décrivez votre idée et joignez une photo d'un modèle si vous le souhaitez.</p>
+
+            <form id="contact-form" class="space-y-4">
+                <div>
+                    <label for="contact-subject" class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1">Votre idée / Objet</label>
+                    <input type="text" id="contact-subject" required placeholder="Ex: Un sac banane en velours vert"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-linen border border-sand text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/40">
+                </div>
+                <div>
+                    <label for="contact-message" class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1">Détails (tissu, taille, couleurs...)</label>
+                    <textarea id="contact-message" rows="4" required placeholder="Expliquez ce que vous imaginez..."
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-linen border border-sand text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/40 resize-none"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1">Photo d'un modèle / inspiration (optionnel)</label>
+                    <label for="contact-image-input" class="flex flex-col items-center justify-center w-full h-28 rounded-xl border-2 border-dashed border-sand bg-linen/70 hover:bg-sand/40 hover:border-terracotta/50 cursor-pointer transition overflow-hidden relative">
+                        <div id="contact-upload-placeholder" class="flex flex-col items-center text-stone-500 text-xs">
+                            <i data-lucide="image-plus" class="w-6 h-6 mb-1 text-terracotta"></i>
+                            <span>Ajouter une photo</span>
+                        </div>
+                        <img id="contact-image-preview" src="" alt="" class="hidden w-full h-full object-contain p-1">
+                        <input id="contact-image-input" type="file" accept="image/*" class="hidden">
+                    </label>
+                    <button type="button" id="contact-remove-image-btn" onclick="clearContactImage()" class="hidden mt-1.5 text-[11px] text-red-600 hover:underline">
+                        Retirer la photo
+                    </button>
+                </div>
+                <div id="contact-status" class="hidden text-xs rounded-xl p-3 border"></div>
+                <div class="flex items-center justify-end gap-2 pt-1">
+                    <button type="button" onclick="closeContactModal()" class="px-4 py-2.5 rounded-xl border border-sand text-xs text-stone-600 hover:bg-sand/50 transition">
+                        Annuler
+                    </button>
+                    <button type="submit" id="contact-submit-btn" class="px-5 py-2.5 rounded-xl bg-terracotta hover:bg-terracottaDark text-white text-xs font-medium shadow transition flex items-center gap-1.5">
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i> Envoyer la demande
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODALE BOÎTE DE RÉCEPTION DES DEMANDES (ADMIN) ==================== -->
+    <div id="requests-modal" class="no-print hidden fixed inset-0 z-50 bg-ink/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 shadow-2xl fade-in relative my-auto">
+            <button type="button" onclick="closeRequestsModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-sand/70 text-ink flex items-center justify-center hover:bg-sand transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+            <p class="text-xs uppercase tracking-widest text-terracotta font-semibold mb-1">Boîte de réception</p>
+            <h3 class="font-serif text-2xl font-semibold text-ink mb-4 pr-8">Demandes de créations</h3>
+            <div id="requests-list" class="space-y-4">
+                <!-- Généré dynamiquement par JS -->
             </div>
         </div>
     </div>
@@ -631,14 +682,17 @@
         let activeCategory = 'Toutes';
         let searchQuery = '';
         let activePostId = null;
+        let pendingDeletePostId = null;
         let sortMode = 'date'; // 'date' | 'custom'
         let uploadedImages = [];
+        let contactImageDataUrl = '';
         let modalCurrentImages = [];
         let modalCurrentImageIndex = 0;
         let cardImageIndices = {}; // Mémorise la photo affichée sur chaque carte de l'accueil
         let customLogoDataUrl = null;
-
-        // Données de démonstration utilisées uniquement si la base est vide au premier lancement
+        const DEFAULT_CATEGORIES = ['Vêtements', 'Accessoires', 'Déco', 'Sacs'];
+        let customCategories = [...DEFAULT_CATEGORIES];
+        let creationRequests = [];
         const DEFAULT_POSTS = [
             {
                 id: 'p1',
@@ -770,10 +824,80 @@
             if (dateInput && !dateInput.value) dateInput.value = getTodayISO();
             applySiteLogo();
             applyHomeTexts();
+            renderCategoriesUI();
             setupEventListeners();
             renderPosts();
             renderBook();
         });
+
+        function renderCategoriesUI() {
+            const filtersEl = document.getElementById('category-filters');
+            if (filtersEl) {
+                const allCats = ['Toutes', ...customCategories];
+                filtersEl.innerHTML = allCats.map(cat => {
+                    const isActive = activeCategory === cat;
+                    const safeCat = cat.replace(/'/g, "\\'");
+                    return `<button type="button" onclick="selectCategory('${safeCat}')" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium transition ${isActive ? 'bg-ink text-white' : 'bg-white border border-sand text-stone-600 hover:border-terracotta'}">${cat}</button>`;
+                }).join('');
+            }
+
+            const selectEl = document.getElementById('post-category');
+            if (selectEl) {
+                const prev = selectEl.value;
+                selectEl.innerHTML = customCategories.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+                if (customCategories.includes(prev)) selectEl.value = prev;
+            }
+
+            const adminList = document.getElementById('admin-categories-list');
+            if (adminList) {
+                adminList.innerHTML = customCategories.map(cat => {
+                    const safeCat = cat.replace(/'/g, "\\'");
+                    return `
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-linen border border-sand text-xs text-ink">
+                            ${cat}
+                            ${customCategories.length > 1 ? `<button type="button" onclick="removeCategory('${safeCat}')" class="text-stone-400 hover:text-red-600 transition" title="Supprimer"><i data-lucide="x" class="w-3 h-3"></i></button>` : ''}
+                        </span>
+                    `;
+                }).join('');
+            }
+            lucide.createIcons();
+        }
+
+        function selectCategory(cat) {
+            activeCategory = cat;
+            renderCategoriesUI();
+            renderPosts();
+        }
+
+        async function addCategory(e) {
+            e.preventDefault();
+            const input = document.getElementById('new-category-input');
+            const name = input.value.trim();
+            if (!name) return;
+            if (customCategories.some(c => c.toLowerCase() === name.toLowerCase())) {
+                input.value = '';
+                return;
+            }
+            customCategories.push(name);
+            input.value = '';
+            renderCategoriesUI();
+            if (window.saveCategoriesToCloud) {
+                await window.saveCategoriesToCloud(customCategories);
+            }
+            showSettingsToast(`Catégorie « ${name} » ajoutée !`);
+        }
+
+        async function removeCategory(name) {
+            if (customCategories.length <= 1) return;
+            customCategories = customCategories.filter(c => c !== name);
+            if (activeCategory === name) activeCategory = 'Toutes';
+            renderCategoriesUI();
+            renderPosts();
+            if (window.saveCategoriesToCloud) {
+                await window.saveCategoriesToCloud(customCategories);
+            }
+            showSettingsToast(`Catégorie « ${name} » retirée.`);
+        }
 
         function setupEventListeners() {
             // Recherche par mots-clés en temps réel
@@ -789,151 +913,71 @@
                 });
             }
 
-            // Filtres de catégories
-            document.querySelectorAll('.cat-pill').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    activeCategory = btn.dataset.cat;
-                    document.querySelectorAll('.cat-pill').forEach(b => {
-                        b.className = 'cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-sand text-stone-600 hover:border-terracotta transition';
-                    });
-                    btn.className = 'cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-ink text-white transition';
-                    renderPosts();
-                });
-            });
-
-            // Import d'une ou plusieurs photos pour une création (avec compression automatique)
-            const postImageInput = document.getElementById('post-image-input');
-            if (postImageInput) {
-                postImageInput.addEventListener('change', async (e) => {
-                    const files = Array.from(e.target.files || []);
-                    if (files.length === 0) return;
-
-                    const statusEl = document.getElementById('post-form-status');
-                    if (statusEl) {
-                        statusEl.textContent = `Compression et ajout de ${files.length} photo(s) en cours...`;
-                        statusEl.className = 'text-xs rounded-xl p-3 border bg-sand/50 border-sand text-stone-700';
-                    }
-
-                    for (const file of files) {
-                        const compressed = await compressImageFile(file, 960, 0.62);
-                        if (compressed) {
-                            uploadedImages.push(compressed);
-                        }
-                    }
-                    renderImagesPreview();
-
-                    if (statusEl) {
-                        statusEl.textContent = `${files.length} photo(s) ajoutée(s) avec succès !`;
-                        statusEl.className = 'text-xs rounded-xl p-3 border bg-emerald-50 border-emerald-200 text-emerald-700';
-                        setTimeout(() => statusEl.classList.add('hidden'), 2500);
-                    }
+            // Photo de modèle pour le formulaire de contact
+            const contactImgInput = document.getElementById('contact-image-input');
+            if (contactImgInput) {
+                contactImgInput.addEventListener('change', async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    contactImageDataUrl = await compressImageFile(file, 800, 0.6);
+                    const preview = document.getElementById('contact-image-preview');
+                    const placeholder = document.getElementById('contact-upload-placeholder');
+                    const removeBtn = document.getElementById('contact-remove-image-btn');
+                    if (preview) { preview.src = contactImageDataUrl; preview.classList.remove('hidden'); }
+                    if (placeholder) placeholder.classList.add('hidden');
+                    if (removeBtn) removeBtn.classList.remove('hidden');
                     e.target.value = '';
                 });
             }
 
-            // Soumission du formulaire de création / modification d'une fiche
-            const postForm = document.getElementById('post-form');
-            if (postForm) {
-                postForm.addEventListener('submit', async (e) => {
+            // Soumission d'une demande de création
+            const contactForm = document.getElementById('contact-form');
+            if (contactForm) {
+                contactForm.addEventListener('submit', async (e) => {
                     e.preventDefault();
-                    const submitBtn = document.getElementById('form-submit-btn');
-                    const submitSpan = submitBtn ? submitBtn.querySelector('span') : null;
-                    const statusEl = document.getElementById('post-form-status');
-                    const originalLabel = submitSpan ? submitSpan.textContent : 'Enregistrer';
+                    const btn = document.getElementById('contact-submit-btn');
+                    const statusEl = document.getElementById('contact-status');
+                    const subject = document.getElementById('contact-subject').value.trim();
+                    const message = document.getElementById('contact-message').value.trim();
+                    if (!subject || !message) return;
 
-                    const editingId = document.getElementById('editing-post-id').value.trim();
-                    const title = document.getElementById('post-title').value.trim();
-                    const category = document.getElementById('post-category').value;
-                    const fabric = document.getElementById('post-fabric').value.trim() || 'Non précisé';
-                    const pattern = document.getElementById('post-pattern').value.trim() || 'Non précisé';
-                    const dateISO = document.getElementById('post-date-input').value || getTodayISO();
-                    const date = formatDateFR(dateISO);
-                    const story = document.getElementById('post-story').value.trim();
-                    let images = uploadedImages.length > 0
-                        ? [...uploadedImages]
-                        : ['https://placehold.co/800x600/EAE3D9/4A4238?text=Creation+Couture'];
-
-                    // Sécurité : si la fiche dépasse ~900 Ko (limite Firestore 1 Mo), on recompresse automatiquement les photos
-                    images = await ensureImagesFitFirestore(images);
+                    const req = {
+                        fromName: currentUser ? currentUser.name : 'Invitée',
+                        fromEmail: currentUser ? (currentUser.email || '') : '',
+                        subject,
+                        message,
+                        image: contactImageDataUrl || '',
+                        date: new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }),
+                        createdAt: Date.now(),
+                        read: false
+                    };
 
                     try {
-                        if (submitBtn) submitBtn.disabled = true;
-                        if (submitSpan) submitSpan.textContent = 'Enregistrement...';
-                        if (statusEl) {
-                            statusEl.textContent = 'Enregistrement en cours...';
-                            statusEl.className = 'text-xs rounded-xl p-3 border bg-sand/50 border-sand text-stone-700';
-                        }
-
-                        if (editingId) {
-                            const existing = posts.find(p => p.id === editingId);
-                            const updatedFields = {
-                                title,
-                                category,
-                                fabric,
-                                pattern,
-                                dateISO,
-                                date,
-                                story,
-                                image: images[0],
-                                images,
-                                includeInBook: existing ? Boolean(existing.includeInBook) : true,
-                                comments: existing && Array.isArray(existing.comments) ? existing.comments : [],
-                                orderIndex: existing && typeof existing.orderIndex === 'number' ? existing.orderIndex : 0
-                            };
-
-                            if (existing) {
-                                Object.assign(existing, updatedFields);
-                            }
-
-                            if (window.updatePostInCloud) {
-                                await window.updatePostInCloud(editingId, updatedFields);
-                            }
+                        if (btn) btn.disabled = true;
+                        if (window.saveRequestToCloud) {
+                            await window.saveRequestToCloud(req);
                         } else {
-                            const newPost = {
-                                title,
-                                category,
-                                fabric,
-                                pattern,
-                                dateISO,
-                                date,
-                                story,
-                                image: images[0],
-                                images,
-                                includeInBook: true,
-                                comments: [],
-                                orderIndex: posts.length,
-                                createdAt: Date.now()
-                            };
-
-                            if (window.savePostToCloud) {
-                                await window.savePostToCloud(newPost);
-                            } else {
-                                posts.unshift({ id: 'p_' + Date.now(), ...newPost });
-                            }
+                            creationRequests.unshift({ id: 'r_' + Date.now(), ...req });
+                            updateRequestsBadge();
                         }
-
-                        renderPosts();
-                        renderBook();
-
                         if (statusEl) {
-                            statusEl.textContent = editingId ? 'Modifications enregistrées !' : 'Création publiée !';
+                            statusEl.textContent = "Votre demande a bien été envoyée à la créatrice !";
                             statusEl.className = 'text-xs rounded-xl p-3 border bg-emerald-50 border-emerald-200 text-emerald-700';
                         }
-
                         setTimeout(() => {
+                            contactForm.reset();
+                            clearContactImage();
                             if (statusEl) statusEl.classList.add('hidden');
-                            resetPostForm();
-                            switchTab('blog');
-                        }, 800);
+                            closeContactModal();
+                        }, 1200);
                     } catch (err) {
-                        console.error("Erreur lors de l'enregistrement de la fiche :", err);
+                        console.error("Erreur envoi demande :", err);
                         if (statusEl) {
-                            statusEl.textContent = "Impossible d'enregistrer : " + (err && err.message ? err.message : "vérifiez Firebase.");
+                            statusEl.textContent = "Impossible d'envoyer la demande : " + (err?.message || "réessayez.");
                             statusEl.className = 'text-xs rounded-xl p-3 border bg-red-50 border-red-200 text-red-700';
                         }
                     } finally {
-                        if (submitBtn) submitBtn.disabled = false;
-                        if (submitSpan) submitSpan.textContent = originalLabel;
+                        if (btn) btn.disabled = false;
                     }
                 });
             }
@@ -1402,10 +1446,15 @@
                         <h3 class="font-serif text-xl font-semibold text-ink group-hover:text-terracotta transition mb-2">${post.title}</h3>
                         <p class="text-sm text-stone-500 line-clamp-2 mb-4">${post.story}</p>
                         <div class="mt-auto pt-3 border-t border-sand flex items-center justify-between text-xs text-stone-500">
-                            <span class="truncate max-w-[65%]">${post.fabric}</span>
-                            <span class="flex items-center gap-1 text-terracotta font-medium">
-                                <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> ${(post.comments || []).length}
-                            </span>
+                            <span class="truncate max-w-[55%]">${post.fabric}</span>
+                            <div class="flex items-center gap-3 shrink-0">
+                                <button type="button" onclick="toggleLike('${post.id}', event)" class="flex items-center gap-1 transition ${hasUserLiked(post) ? 'text-terracotta font-semibold' : 'text-stone-400 hover:text-terracotta'}" title="J'aime">
+                                    <i data-lucide="heart" class="w-3.5 h-3.5 ${hasUserLiked(post) ? 'fill-[#C06C56]' : ''}"></i> ${(post.likes || []).length}
+                                </button>
+                                <span class="flex items-center gap-1 text-terracotta font-medium">
+                                    <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> ${(post.comments || []).length}
+                                </span>
+                            </div>
                         </div>
                     </div>
                 </article>
@@ -1415,24 +1464,53 @@
             lucide.createIcons();
         }
 
-        function changeCardImage(postId, delta, event) {
+        function getCurrentUserKey() {
+            if (!currentUser) return 'guest';
+            return (currentUser.email || currentUser.name || 'guest').toLowerCase();
+        }
+
+        function hasUserLiked(post) {
+            const likes = Array.isArray(post.likes) ? post.likes : [];
+            return likes.includes(getCurrentUserKey());
+        }
+
+        async function toggleLike(postId, event) {
             if (event) event.stopPropagation();
             const post = posts.find(p => p.id === postId);
             if (!post) return;
-            const imgs = (post.images && post.images.length > 0) ? post.images : [post.image];
-            if (imgs.length <= 1) return;
+            const userKey = getCurrentUserKey();
+            const likes = Array.isArray(post.likes) ? [...post.likes] : [];
+            const idx = likes.indexOf(userKey);
+            if (idx === -1) likes.push(userKey);
+            else likes.splice(idx, 1);
+            post.likes = likes;
 
-            const current = cardImageIndices[postId] || 0;
-            const next = (current + delta + imgs.length) % imgs.length;
-            cardImageIndices[postId] = next;
+            updateModalLikeUI(post);
+            renderPosts();
 
-            const imgEl = document.getElementById(`card-img-${postId}`);
-            if (imgEl) imgEl.src = imgs[next];
+            if (window.updatePostLikesInCloud) {
+                try {
+                    await window.updatePostLikesInCloud(postId, likes);
+                } catch (err) {
+                    console.error("Erreur mise à jour j'aime :", err);
+                }
+            }
+        }
 
-            const counterEl = document.getElementById(`card-img-counter-${postId}`);
-            if (counterEl) {
-                const span = counterEl.querySelector('span');
-                if (span) span.textContent = `${next + 1} / ${imgs.length}`;
+        function updateModalLikeUI(post) {
+            const btn = document.getElementById('modal-like-btn');
+            const countEl = document.getElementById('modal-like-count');
+            if (!btn || !countEl || !post) return;
+            const liked = hasUserLiked(post);
+            const count = Array.isArray(post.likes) ? post.likes.length : 0;
+            countEl.textContent = count;
+            btn.className = liked
+                ? 'px-3 py-1.5 rounded-full bg-terracotta/10 border border-terracotta/40 text-xs font-medium text-terracotta transition flex items-center gap-1.5'
+                : 'px-3 py-1.5 rounded-full bg-linen border border-sand text-xs font-medium text-stone-600 hover:border-terracotta/50 transition flex items-center gap-1.5';
+            const icon = btn.querySelector('svg, i');
+            if (icon) {
+                if (liked) icon.classList.add('fill-[#C06C56]');
+                else icon.classList.remove('fill-[#C06C56]');
             }
         }
 
@@ -1465,22 +1543,25 @@
             document.getElementById('modal-fabric').textContent = post.fabric;
             document.getElementById('modal-pattern').textContent = post.pattern;
             document.getElementById('modal-story').textContent = post.story;
+            updateModalLikeUI(post);
             const comments = Array.isArray(post.comments) ? post.comments : [];
             document.getElementById('modal-comments-count').textContent = comments.length;
 
-            const list = document.getElementById('modal-comments-list');
-            if (comments.length === 0) {
-                list.innerHTML = `<p class="text-xs text-stone-400 italic">Soyez la première à laisser un petit mot sur cette création.</p>`;
-            } else {
-                list.innerHTML = comments.map(c => `
-                    <div class="bg-linen rounded-xl p-3 border border-sand">
-                        <div class="flex items-center justify-between text-xs mb-1">
-                            <span class="font-semibold text-ink">${c.author}</span>
-                            <span class="text-stone-400">${c.date}</span>
+            const commentsList = document.getElementById('modal-comments-list');
+            if (commentsList) {
+                if (comments.length === 0) {
+                    commentsList.innerHTML = `<p class="text-xs text-stone-400 italic">Soyez la première à laisser un petit mot !</p>`;
+                } else {
+                    commentsList.innerHTML = comments.map(c => `
+                        <div class="bg-linen rounded-xl p-3 border border-sand text-xs">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="font-semibold text-ink">${c.author || 'Invitée'}</span>
+                                <span class="text-stone-400">${c.date || ''}</span>
+                            </div>
+                            <p class="text-stone-700 leading-relaxed">${c.text || ''}</p>
                         </div>
-                        <p class="text-sm text-stone-700">${c.text}</p>
-                    </div>
-                `).join('');
+                    `).join('');
+                }
             }
 
             document.getElementById('post-modal').classList.remove('hidden');
@@ -1491,60 +1572,125 @@
             document.getElementById('post-modal').classList.add('hidden');
             activePostId = null;
         }
+        function askDeletePost(id) {
+            if (!id) return;
+            pendingDeletePostId = id;
+            const post = posts.find(p => p.id === id);
+            const textEl = document.getElementById('confirm-delete-text');
+            if (textEl && post) {
+                textEl.textContent = `Voulez-vous vraiment supprimer « ${post.title} » ? Cette action est définitive.`;
+            }
+            document.getElementById('confirm-delete-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
 
-        function renderImagesPreview() {
-            const grid = document.getElementById('images-preview-grid');
-            if (!grid) return;
-            if (uploadedImages.length === 0) {
-                grid.classList.add('hidden');
-                grid.innerHTML = '';
+        function closeDeleteConfirmModal() {
+            pendingDeletePostId = null;
+            document.getElementById('confirm-delete-modal').classList.add('hidden');
+        }
+
+        async function confirmDeletePost() {
+            if (!pendingDeletePostId) return;
+            const id = pendingDeletePostId;
+            closeDeleteConfirmModal();
+            await deletePost(id);
+        }
+
+        async function deletePost(id) {
+            if (!id) return;
+            posts = posts.filter(p => p.id !== id);
+            closePostModal();
+            renderPosts();
+            renderBook();
+            if (window.deletePostFromCloud) {
+                await window.deletePostFromCloud(id);
+            }
+        }
+
+        // --- CONTACTER LA CRÉATRICE & BOÎTE DE RÉCEPTION ---
+        function openContactModal() {
+            document.getElementById('contact-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+        function closeContactModal() {
+            document.getElementById('contact-modal').classList.add('hidden');
+        }
+        function clearContactImage() {
+            contactImageDataUrl = '';
+            const preview = document.getElementById('contact-image-preview');
+            const placeholder = document.getElementById('contact-upload-placeholder');
+            const removeBtn = document.getElementById('contact-remove-image-btn');
+            if (preview) { preview.src = ''; preview.classList.add('hidden'); }
+            if (placeholder) placeholder.classList.remove('hidden');
+            if (removeBtn) removeBtn.classList.add('hidden');
+        }
+
+        function updateRequestsBadge() {
+            const badge = document.getElementById('requests-unread-badge');
+            if (!badge) return;
+            const unread = creationRequests.filter(r => !r.read).length;
+            badge.textContent = unread;
+            badge.classList.toggle('hidden', unread === 0);
+        }
+
+        function openRequestsModal() {
+            renderRequestsList();
+            document.getElementById('requests-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+        function closeRequestsModal() {
+            document.getElementById('requests-modal').classList.add('hidden');
+        }
+
+        function renderRequestsList() {
+            const list = document.getElementById('requests-list');
+            if (!list) return;
+            if (creationRequests.length === 0) {
+                list.innerHTML = `<p class="text-sm text-stone-400 italic text-center py-8">Aucune demande de création pour le moment.</p>`;
                 return;
             }
-            grid.classList.remove('hidden');
-            grid.innerHTML = uploadedImages.map((src, i) => `
-                <div class="relative bg-sand/50 rounded-xl border-2 ${i === 0 ? 'border-terracotta' : 'border-sand'} p-1.5 flex items-center justify-center aspect-square group">
-                    <img src="${src}" alt="Aperçu ${i + 1}" class="w-full h-full object-contain rounded-lg">
-                    ${i === 0
-                        ? `<span class="absolute bottom-2 left-2 right-2 px-2 py-1 rounded-lg bg-terracotta text-white text-[10px] font-medium text-center shadow flex items-center justify-center gap-1">
-                               <i data-lucide="star" class="w-3 h-3 fill-white"></i> Couverture
-                           </span>`
-                        : `<button type="button" onclick="setCoverImage(${i})" class="absolute bottom-2 left-2 right-2 px-2 py-1 rounded-lg bg-ink/80 hover:bg-terracotta text-white text-[10px] font-medium text-center shadow transition flex items-center justify-center gap-1">
-                               <i data-lucide="star" class="w-3 h-3"></i> Couverture ?
-                           </button>`
-                    }
-                    <button type="button" onclick="removeUploadedImage(${i})" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-ink text-white hover:bg-red-600 flex items-center justify-center shadow transition" title="Retirer">
-                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                    </button>
+            const sorted = [...creationRequests].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            list.innerHTML = sorted.map(r => `
+                <div class="rounded-2xl border ${r.read ? 'border-sand bg-linen/50' : 'border-terracotta/40 bg-white shadow-sm'} p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                ${!r.read ? '<span class="px-2 py-0.5 rounded-full bg-terracotta text-white text-[10px] font-semibold">Nouveau</span>' : ''}
+                                <h4 class="font-serif text-lg font-semibold text-ink">${r.subject}</h4>
+                            </div>
+                            <p class="text-xs text-stone-500 mt-0.5">De <strong>${r.fromName}</strong>${r.fromEmail ? ` (${r.fromEmail})` : ''} • ${r.date}</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            ${!r.read ? `<button type="button" onclick="markRequestRead('${r.id}')" class="px-2.5 py-1 rounded-lg bg-sand/70 hover:bg-sand text-[11px] text-ink font-medium transition">Marquer lu</button>` : ''}
+                            <button type="button" onclick="deleteRequest('${r.id}')" class="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 transition" title="Supprimer">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-sm text-stone-700 whitespace-pre-line leading-relaxed">${r.message}</p>
+                    ${r.image ? `<img src="${r.image}" alt="Modèle" class="max-h-56 rounded-xl border border-sand bg-white p-1 object-contain">` : ''}
                 </div>
             `).join('');
             lucide.createIcons();
         }
 
-        function setCoverImage(index) {
-            if (index <= 0 || index >= uploadedImages.length) return;
-            const [selected] = uploadedImages.splice(index, 1);
-            uploadedImages.unshift(selected);
-            renderImagesPreview();
+        async function markRequestRead(id) {
+            const req = creationRequests.find(r => r.id === id);
+            if (!req) return;
+            req.read = true;
+            updateRequestsBadge();
+            renderRequestsList();
+            if (window.markRequestReadInCloud) {
+                await window.markRequestReadInCloud(id);
+            }
         }
 
-        function removeUploadedImage(index) {
-            uploadedImages.splice(index, 1);
-            renderImagesPreview();
-        }
-
-        function selectModalImage(index) {
-            modalCurrentImageIndex = index;
-            updateModalMainImage();
-            const thumbs = document.getElementById('modal-thumbnails').querySelectorAll('button');
-            thumbs.forEach((btn, i) => {
-                btn.className = `w-14 h-14 shrink-0 rounded-lg overflow-hidden border-2 transition ${i === index ? 'border-terracotta' : 'border-transparent opacity-70 hover:opacity-100'} bg-white`;
-            });
-        }
-
-        function updateModalMainImage() {
-            const img = document.getElementById('modal-image');
-            if (img && modalCurrentImages[modalCurrentImageIndex]) {
-                img.src = modalCurrentImages[modalCurrentImageIndex];
+        async function deleteRequest(id) {
+            creationRequests = creationRequests.filter(r => r.id !== id);
+            updateRequestsBadge();
+            renderRequestsList();
+            if (window.deleteRequestFromCloud) {
+                await window.deleteRequestFromCloud(id);
             }
         }
 
@@ -1897,9 +2043,11 @@
 
         const settingsDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
         const postsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'posts');
+        const requestsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'requests');
 
         let unsubscribePosts = null;
         let unsubscribeSettings = null;
+        let unsubscribeRequests = null;
 
         function applySettingsData(data) {
             if (!data) return;
@@ -1914,6 +2062,10 @@
             if (Array.isArray(data.allowedGuestEmails)) {
                 allowedGuestEmails = data.allowedGuestEmails;
                 renderAuthorizedEmails();
+            }
+            if (Array.isArray(data.categories) && data.categories.length > 0) {
+                customCategories = data.categories;
+                renderCategoriesUI();
             }
             if (data.sortMode) {
                 sortMode = data.sortMode;
@@ -1952,7 +2104,8 @@
                         posts = snapshot.docs.map(d => ({
                             id: d.id,
                             ...d.data(),
-                            comments: Array.isArray(d.data().comments) ? d.data().comments : []
+                            comments: Array.isArray(d.data().comments) ? d.data().comments : [],
+                            likes: Array.isArray(d.data().likes) ? d.data().likes : []
                         }));
                     } else {
                         posts = [...DEFAULT_POSTS];
@@ -1961,6 +2114,18 @@
                     renderBook();
                 }, (err) => {
                     console.error("Erreur écoute articles :", err);
+                });
+            }
+
+            if (!unsubscribeRequests) {
+                unsubscribeRequests = onSnapshot(requestsColRef, (snapshot) => {
+                    creationRequests = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                    updateRequestsBadge();
+                    if (!document.getElementById('requests-modal').classList.contains('hidden')) {
+                        renderRequestsList();
+                    }
+                }, (err) => {
+                    console.error("Erreur écoute demandes :", err);
                 });
             }
         }
@@ -1982,6 +2147,7 @@
         window.signOutFromGoogle = async () => {
             if (unsubscribePosts) { unsubscribePosts(); unsubscribePosts = null; }
             if (unsubscribeSettings) { unsubscribeSettings(); unsubscribeSettings = null; }
+            if (unsubscribeRequests) { unsubscribeRequests(); unsubscribeRequests = null; }
             await signOut(auth);
         };
 
@@ -2075,6 +2241,31 @@
         window.updatePostBookFlagInCloud = async (postId, includeInBook) => {
             if (!auth.currentUser) return;
             await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId), { includeInBook }, { merge: true });
+        };
+
+        window.updatePostLikesInCloud = async (postId, likes) => {
+            if (!auth.currentUser) return;
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId), { likes }, { merge: true });
+        };
+
+        window.saveCategoriesToCloud = async (categories) => {
+            if (!auth.currentUser) return;
+            await setDoc(settingsDocRef, { categories }, { merge: true });
+        };
+
+        window.saveRequestToCloud = async (req) => {
+            if (!auth.currentUser) throw new Error("Vous devez être connecté.");
+            await addDoc(requestsColRef, req);
+        };
+
+        window.markRequestReadInCloud = async (reqId) => {
+            if (!auth.currentUser) return;
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'requests', reqId), { read: true }, { merge: true });
+        };
+
+        window.deleteRequestFromCloud = async (reqId) => {
+            if (!auth.currentUser) return;
+            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'requests', reqId));
         };
     </script>
 </body>
