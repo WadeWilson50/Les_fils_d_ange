@@ -686,6 +686,66 @@
                     renderPosts();
                 });
             });
+
+            // Import d'une ou plusieurs photos pour une création (avec compression automatique)
+            const postImageInput = document.getElementById('post-image-input');
+            if (postImageInput) {
+                postImageInput.addEventListener('change', async (e) => {
+                    const files = Array.from(e.target.files || []);
+                    if (files.length === 0) return;
+
+                    const statusEl = document.getElementById('post-form-status');
+                    if (statusEl) {
+                        statusEl.textContent = `Compression et ajout de ${files.length} photo(s) en cours...`;
+                        statusEl.className = 'text-xs rounded-xl p-3 border bg-sand/50 border-sand text-stone-700';
+                    }
+
+                    for (const file of files) {
+                        const compressed = await compressImageFile(file, 1200, 0.72);
+                        if (compressed) {
+                            uploadedImages.push(compressed);
+                        }
+                    }
+                    renderImagesPreview();
+
+                    if (statusEl) {
+                        statusEl.textContent = `${files.length} photo(s) ajoutée(s) avec succès !`;
+                        statusEl.className = 'text-xs rounded-xl p-3 border bg-emerald-50 border-emerald-200 text-emerald-700';
+                        setTimeout(() => statusEl.classList.add('hidden'), 2500);
+                    }
+                    e.target.value = '';
+                });
+            }
+
+            // Envoi d'un commentaire
+            const commentForm = document.getElementById('comment-form');
+            if (commentForm) {
+                commentForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    if (!activePostId) return;
+                    const input = document.getElementById('comment-input');
+                    const text = input.value.trim();
+                    if (!text) return;
+
+                    const post = posts.find(p => p.id === activePostId);
+                    if (!post) return;
+
+                    const newComment = {
+                        author: currentUser ? currentUser.name : 'Invitée',
+                        date: new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }),
+                        text
+                    };
+                    post.comments = [...(post.comments || []), newComment];
+                    input.value = '';
+
+                    openPostModal(activePostId);
+                    renderPosts();
+                    if (window.updatePostCommentsInCloud) {
+                        await window.updatePostCommentsInCloud(activePostId, post.comments);
+                    }
+                });
+            }
+
             // Soumission d'une nouvelle création ou mise à jour
             document.getElementById('post-form').addEventListener('submit', async (e) => {
                 e.preventDefault();
@@ -796,10 +856,23 @@
             document.getElementById('logo-upload-input').addEventListener('change', async (e) => {
                 const file = e.target.files[0];
                 if (!file) return;
-                customLogoDataUrl = await compressImageFile(file, 512, 0.8);
-                applySiteLogo();
-                if (window.saveLogoToCloud) {
-                    await window.saveLogoToCloud(customLogoDataUrl);
+                try {
+                    const compressed = await compressImageFile(file, 512, 0.8);
+                    if (!compressed) {
+                        showSettingsToast("Impossible de lire ce fichier image.");
+                        return;
+                    }
+                    customLogoDataUrl = compressed;
+                    applySiteLogo();
+                    if (window.saveLogoToCloud) {
+                        await window.saveLogoToCloud(customLogoDataUrl);
+                    }
+                    showSettingsToast("Logo enregistré avec succès !");
+                } catch (err) {
+                    console.error("Erreur lors de la sauvegarde du logo :", err);
+                    showSettingsToast("Erreur lors de l'enregistrement du logo : " + (err && err.message ? err.message : "vérifiez Firebase."));
+                } finally {
+                    e.target.value = '';
                 }
             });
         }
@@ -1555,16 +1628,6 @@
                 await setDoc(postRef, updatedFields, { merge: true });
             };
 
-            window.updatePostInCloud = async (postId, updatedFields) => {
-                if (!currentAuthUser) return;
-                try {
-                    const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
-                    await setDoc(postRef, updatedFields, { merge: true });
-                } catch (err) {
-                    console.error("Erreur lors de la mise à jour de la création :", err);
-                }
-            };
-
             window.deletePostFromCloud = async (postId) => {
                 if (!currentAuthUser) return;
                 try {
@@ -1596,13 +1659,11 @@
             };
 
             window.saveLogoToCloud = async (logoDataUrl) => {
-                if (!currentAuthUser) return;
-                try {
-                    const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
-                    await setDoc(settingsDoc, { logo: logoDataUrl || '' }, { merge: true });
-                } catch (err) {
-                    console.error("Erreur lors de la sauvegarde du logo :", err);
+                if (!currentAuthUser) {
+                    throw new Error("Vous n'êtes pas connecté(e) à Google.");
                 }
+                const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
+                await setDoc(settingsDoc, { logo: logoDataUrl || '' }, { merge: true });
             };
 
             window.saveHomeTextsToCloud = async (texts) => {
