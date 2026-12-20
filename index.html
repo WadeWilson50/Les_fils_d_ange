@@ -940,6 +940,15 @@
             if (titleEl) titleEl.textContent = homeTexts.journalTitle;
         }
 
+        function withTimeout(promise, ms = 6000) {
+            return Promise.race([
+                promise,
+                new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error("Firebase ne répond pas (délai dépassé). Vérifiez que Firestore Database est bien créée dans votre console Firebase.")), ms)
+                )
+            ]);
+        }
+
         async function saveHomeTexts() {
             const btn = document.querySelector('#invite-modal button[onclick="saveHomeTexts()"]');
             const originalText = btn ? btn.textContent : 'Enregistrer les textes';
@@ -955,12 +964,12 @@
                 };
                 applyHomeTexts();
                 if (window.saveHomeTextsToCloud) {
-                    await window.saveHomeTextsToCloud(homeTexts);
+                    await withTimeout(window.saveHomeTextsToCloud(homeTexts), 6000);
                 }
                 showSettingsToast("Textes d'accueil enregistrés !", false);
             } catch (err) {
                 console.error("Erreur lors de la sauvegarde des textes d'accueil :", err);
-                showSettingsToast("Erreur Firebase : " + (err && err.message ? err.message : "impossible d'enregistrer."), true);
+                showSettingsToast("Erreur : " + (err && err.message ? err.message : "impossible d'enregistrer."), true);
             } finally {
                 if (btn) {
                     btn.disabled = false;
@@ -1483,12 +1492,12 @@
         const firebaseConfig = typeof __firebase_config !== 'undefined'
             ? JSON.parse(__firebase_config)
             : {
-                apiKey: "AIzaSyBt4Z76SoKkJJr6Hr4eK9ULeOcrgPc1lvk",
-                authDomain: "gen-lang-client-0961371989.firebaseapp.com",
-                projectId: "gen-lang-client-0961371989",
-                storageBucket: "gen-lang-client-0961371989.firebasestorage.app",
-                messagingSenderId: "851552396830",
-                appId: "1:851552396830:web:973e956205fb1a31f1b00f"
+                apiKey: "AIzaSyDpJ1LM_FffhLvmLHqS0TGgyjbmV5Kg_Ws",
+                authDomain: "les-fils-dange.firebaseapp.com",
+                projectId: "les-fils-dange",
+                storageBucket: "les-fils-dange.firebasestorage.app",
+                messagingSenderId: "340413200296",
+                appId: "1:340413200296:web:ebb21b4acaf4b393eecf9d"
             };
 
         if (firebaseConfig.apiKey && firebaseConfig.apiKey !== "VOTRE_API_KEY") {
