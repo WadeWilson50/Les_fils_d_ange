@@ -1560,6 +1560,29 @@
                 }
             });
 
+            // Charge le logo et le texte d'accueil dès l'ouverture de la page (même avant connexion)
+            async function loadPublicSettings() {
+                try {
+                    const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
+                    const snap = await getDoc(settingsDoc);
+                    if (snap.exists()) {
+                        const data = snap.data();
+                        if (data.logo !== undefined) {
+                            customLogoDataUrl = data.logo || null;
+                            applySiteLogo();
+                        }
+                        if (data.homeTexts) {
+                            homeTexts = { ...homeTexts, ...data.homeTexts };
+                            applyHomeTexts();
+                        }
+                    }
+                } catch (err) {
+                    // Normal si les règles Firestore exigent d'être connecté pour lire settings/site
+                    console.debug("Paramètres publics non chargés avant connexion :", err);
+                }
+            }
+            loadPublicSettings();
+
             window.signInWithGoogle = async () => {
                 const err = document.getElementById('auth-error');
                 try {
