@@ -239,6 +239,16 @@
                     </div>
                 </div>
 
+                <!-- Barre de recherche par mots-clés -->
+                <div class="relative max-w-md">
+                    <i data-lucide="search" class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input type="text" id="search-input" placeholder="Rechercher par mot-clé (ex: sac, lin, homme, blouse...)"
+                        class="w-full pl-10 pr-9 py-2.5 rounded-full bg-white border border-sand text-sm text-ink placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-terracotta/40 focus:border-terracotta/50 shadow-sm transition">
+                    <button type="button" id="search-clear-btn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-sand/70 hover:bg-sand text-stone-600 flex items-center justify-center transition" title="Effacer la recherche">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+
                 <!-- Barre de tri (Date / Personnalisé) pour les Administrateurs -->
                 <div class="admin-only hidden flex flex-wrap items-center justify-between gap-3 bg-white/80 rounded-2xl border border-sand px-4 py-3 text-xs">
                     <div class="flex items-center gap-2 text-stone-600">
@@ -619,6 +629,7 @@
         let currentUser = null; // { name, role: 'guest' | 'admin' }
         let isGuestPreview = false;
         let activeCategory = 'Toutes';
+        let searchQuery = '';
         let activePostId = null;
         let sortMode = 'date'; // 'date' | 'custom'
         let uploadedImages = [];
@@ -765,6 +776,19 @@
         });
 
         function setupEventListeners() {
+            // Recherche par mots-clés en temps réel
+            const searchInput = document.getElementById('search-input');
+            const searchClearBtn = document.getElementById('search-clear-btn');
+            if (searchInput) {
+                searchInput.addEventListener('input', (e) => {
+                    searchQuery = e.target.value.trim().toLowerCase();
+                    if (searchClearBtn) {
+                        searchClearBtn.classList.toggle('hidden', !searchQuery);
+                    }
+                    renderPosts();
+                });
+            }
+
             // Filtres de catégories
             document.querySelectorAll('.cat-pill').forEach(btn => {
                 btn.addEventListener('click', () => {
@@ -1289,53 +1313,53 @@
             document.getElementById('app-shell').classList.add('hidden');
             document.getElementById('auth-screen').classList.remove('hidden');
         }
-
-        // --- NAVIGATION PAR ONGLETS ---
-        function switchTab(tab) {
-            ['blog', 'add', 'book'].forEach(t => {
-                document.getElementById(`view-${t}`).classList.add('hidden');
-                const desktopBtn = document.getElementById(`nav-${t}`);
-                if (desktopBtn) {
-                    desktopBtn.classList.remove('bg-white', 'text-ink', 'shadow-sm');
-                    desktopBtn.classList.add('text-stone-600');
-                }
-                const mobBtn = document.getElementById(`mob-${t}`);
-                if (mobBtn && t !== 'add') {
-                    mobBtn.classList.remove('text-terracotta');
-                    mobBtn.classList.add('text-stone-500');
-                }
-            });
-
-            document.getElementById(`view-${tab}`).classList.remove('hidden');
-            const activeDesktop = document.getElementById(`nav-${tab}`);
-            if (activeDesktop) {
-                activeDesktop.classList.add('bg-white', 'text-ink', 'shadow-sm');
-                activeDesktop.classList.remove('text-stone-600');
+        function clearSearch() {
+            searchQuery = '';
+            const searchInput = document.getElementById('search-input');
+            const searchClearBtn = document.getElementById('search-clear-btn');
+            if (searchInput) {
+                searchInput.value = '';
+                searchInput.focus();
             }
-            const activeMob = document.getElementById(`mob-${tab}`);
-            if (activeMob && tab !== 'add') {
-                activeMob.classList.add('text-terracotta');
-                activeMob.classList.remove('text-stone-500');
+            if (searchClearBtn) {
+                searchClearBtn.classList.add('hidden');
             }
-
-            if (tab === 'book') renderBook();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            renderPosts();
         }
 
         // --- RENDU DU BLOG ---
         function renderPosts() {
             const grid = document.getElementById('posts-grid');
             const sorted = getSortedPosts();
-            const filtered = activeCategory === 'Toutes'
+            let filtered = activeCategory === 'Toutes'
                 ? sorted
                 : sorted.filter(p => p.category === activeCategory);
 
+            if (searchQuery) {
+                const keywords = searchQuery.split(/\s+/).filter(Boolean);
+                filtered = filtered.filter(p => {
+                    const haystack = [
+                        p.title || '',
+                        p.category || '',
+                        p.fabric || '',
+                        p.pattern || '',
+                        p.story || '',
+                        p.date || ''
+                    ].join(' ').toLowerCase();
+                    return keywords.every(kw => haystack.includes(kw));
+                });
+            }
+
             if (filtered.length === 0) {
-                grid.innerHTML = `<div class="col-span-full text-center py-12 text-stone-500 text-sm">Aucune création dans cette catégorie pour le moment.</div>`;
+                grid.innerHTML = `<div class="col-span-full text-center py-12 text-stone-500 text-sm">${
+                    searchQuery
+                        ? `Aucune création ne correspond à « ${searchQuery} ».`
+                        : 'Aucune création dans cette catégorie pour le moment.'
+                }</div>`;
                 return;
             }
 
-            const canReorder = isEffectiveAdmin() && sortMode === 'custom' && activeCategory === 'Toutes';
+            const canReorder = isEffectiveAdmin() && sortMode === 'custom' && activeCategory === 'Toutes' && !searchQuery;
 
             grid.innerHTML = filtered.map((post, idx) => {
                 const imgs = (post.images && post.images.length > 0) ? post.images : [post.image];
