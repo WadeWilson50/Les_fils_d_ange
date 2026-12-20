@@ -823,6 +823,8 @@
                     const fabric = document.getElementById('post-fabric').value.trim() || 'Non précisé';
                     const pattern = document.getElementById('post-pattern').value.trim() || 'Non précisé';
                     const dateISO = document.getElementById('post-date-input').value || getTodayISO();
+                    const date = formatDateFR(dateISO);
+                    const story = document.getElementById('post-story').value.trim();
                     let images = uploadedImages.length > 0
                         ? [...uploadedImages]
                         : ['https://placehold.co/800x600/EAE3D9/4A4238?text=Creation+Couture'];
