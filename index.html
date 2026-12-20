@@ -844,8 +844,11 @@
 
         function resetLogo() {
             customLogoDataUrl = null;
-            localStorage.removeItem('lesFilsDange_logo');
             applySiteLogo();
+            if (window.saveLogoToCloud) {
+                window.saveLogoToCloud('');
+            }
+            showSettingsToast("Logo réinitialisé !");
         }
 
         // --- GESTION DES TEXTES DE LA PAGE D'ACCUEIL ---
@@ -1562,9 +1565,19 @@
                 if (!currentAuthUser) return;
                 try {
                     const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
-                    await updateDoc(postRef, { includeInBook });
+                    await setDoc(postRef, { includeInBook }, { merge: true });
                 } catch (err) {
                     console.error("Erreur lors de la mise à jour du Book :", err);
+                }
+            };
+
+            window.updatePostCommentsInCloud = async (postId, comments) => {
+                if (!currentAuthUser) return;
+                try {
+                    const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
+                    await setDoc(postRef, { comments }, { merge: true });
+                } catch (err) {
+                    console.error("Erreur lors de la sauvegarde du commentaire :", err);
                 }
             };
 
@@ -1613,7 +1626,7 @@
                 try {
                     await Promise.all(orders.map(({ id, orderIndex }) => {
                         const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', id);
-                        return updateDoc(postRef, { orderIndex });
+                        return setDoc(postRef, { orderIndex }, { merge: true });
                     }));
                 } catch (err) {
                     console.error("Erreur lors de la sauvegarde de l'ordre des articles :", err);
