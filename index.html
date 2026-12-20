@@ -4,6 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Les Fils d'Ange — Espace Privé</title>
+    <!-- Balises Web App (PWA) pour installation sur l'écran d'accueil (iOS & Android) -->
+    <meta name="theme-color" content="#C06C56">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Les Fils d'Ange">
+    <meta name="application-name" content="Les Fils d'Ange">
+    <link rel="manifest" id="pwa-manifest-link">
     <!-- Chargement de Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Polices Google Fonts : Playfair Display (éditorial/chic) et Inter (lecture) -->
@@ -141,8 +149,6 @@
                     Impossible de se connecter avec Google. Veuillez réessayer.
                 </div>
             </div>
-
-            <div id="copy-toast" class="hidden text-center text-xs text-sage font-medium mt-3 p-2 rounded-lg border border-transparent">Modifications enregistrées !</div>
         </div>
     </div>
 
@@ -327,10 +333,17 @@
                             </div>
                         </div>
 
-                        <div>
-                            <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1.5">Date de création (Mois / Année)</label>
-                            <input type="month" id="post-date-input"
-                                class="w-full sm:w-1/2 px-4 py-2.5 rounded-xl bg-linen border border-sand focus:outline-none focus:ring-2 focus:ring-terracotta/40 text-sm">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1.5">Date de création (Mois / Année)</label>
+                                <input type="month" id="post-date-input"
+                                    class="w-full px-4 py-2.5 rounded-xl bg-linen border border-sand focus:outline-none focus:ring-2 focus:ring-terracotta/40 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1.5">Confectionné pour</label>
+                                <input type="text" id="post-made-for" placeholder="Ex: Julie, Maman, Pour moi..."
+                                    class="w-full px-4 py-2.5 rounded-xl bg-linen border border-sand focus:outline-none focus:ring-2 focus:ring-terracotta/40 text-sm">
+                            </div>
                         </div>
 
                         <div>
@@ -464,6 +477,7 @@
                     <div class="flex flex-wrap gap-3 text-xs text-stone-600 bg-linen p-3 rounded-xl border border-sand mb-4">
                         <span class="flex items-center gap-1.5"><i data-lucide="layers" class="w-3.5 h-3.5 text-terracotta"></i> <span id="modal-fabric"></span></span>
                         <span class="flex items-center gap-1.5"><i data-lucide="store" class="w-3.5 h-3.5 text-terracotta"></i> <span id="modal-pattern"></span></span>
+                        <span id="modal-made-for-wrap" class="hidden flex items-center gap-1.5"><i data-lucide="gift" class="w-3.5 h-3.5 text-terracotta"></i> <span id="modal-made-for"></span></span>
                     </div>
                     <p id="modal-story" class="text-sm text-stone-700 leading-relaxed whitespace-pre-line"></p>
                 </div>
@@ -867,6 +881,7 @@
         // --- INITIALISATION ---
         document.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
+            initPWAManifest();
             const dateInput = document.getElementById('post-date-input');
             if (dateInput && !dateInput.value) dateInput.value = getTodayISO();
             applySiteLogo();
@@ -877,6 +892,28 @@
             renderBook();
         });
 
+        // Génération dynamique du manifeste Web App (PWA)
+        function initPWAManifest() {
+            const manifestLink = document.getElementById('pwa-manifest-link');
+            if (!manifestLink) return;
+            const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="48" fill="#C06C56"/><text x="96" y="122" font-size="96" text-anchor="middle" fill="#FFFFFF" font-family="Georgia, serif">A</text></svg>`;
+            const manifest = {
+                name: "Les Fils d'Ange",
+                short_name: "Les Fils d'Ange",
+                description: "Carnet de couture privé et portfolio de créations sur mesure.",
+                start_url: window.location.href,
+                display: "standalone",
+                background_color: "#FAF8F5",
+                theme_color: "#C06C56",
+                icons: [
+                    { src: "data:image/svg+xml," + encodeURIComponent(iconSvg), sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" }
+                ]
+            };
+            const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+            manifestLink.href = URL.createObjectURL(blob);
+        }
+
+        // --- GESTION DES CATÉGORIES PERSONNALISABLES ---
         function renderCategoriesUI() {
             const filtersEl = document.getElementById('category-filters');
             if (filtersEl) {
@@ -884,7 +921,11 @@
                 filtersEl.innerHTML = allCats.map(cat => {
                     const isActive = activeCategory === cat;
                     const safeCat = cat.replace(/'/g, "\\'");
-                    return `<button type="button" onclick="selectCategory('${safeCat}')" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium transition ${isActive ? 'bg-ink text-white' : 'bg-white border border-sand text-stone-600 hover:border-terracotta'}">${cat}</button>`;
+                    return `
+                        <button type="button" onclick="selectCategory('${safeCat}')" class="px-3.5 py-1.5 rounded-full text-xs font-medium border transition ${isActive ? 'bg-terracotta text-white border-terracotta shadow-sm' : 'bg-white text-stone-600 border-sand hover:border-terracotta/50'}">
+                            ${cat}
+                        </button>
+                    `;
                 }).join('');
             }
 
@@ -959,6 +1000,12 @@
                     renderPosts();
                 });
             }
+
+            // Mise à jour en direct du titre et sous-titre du Book PDF
+            const bookTitleInput = document.getElementById('book-title-input');
+            const bookSubtitleInput = document.getElementById('book-subtitle-input');
+            if (bookTitleInput) bookTitleInput.addEventListener('input', renderBook);
+            if (bookSubtitleInput) bookSubtitleInput.addEventListener('input', renderBook);
 
             // Photo de modèle pour le formulaire de contact
             const contactImgInput = document.getElementById('contact-image-input');
@@ -1119,6 +1166,7 @@
                         const category = document.getElementById('post-category').value;
                         const fabric = document.getElementById('post-fabric').value.trim() || 'Non précisé';
                         const pattern = document.getElementById('post-pattern').value.trim() || 'Non précisé';
+                        const madeFor = (document.getElementById('post-made-for')?.value || '').trim();
                         const dateISO = document.getElementById('post-date-input').value || getTodayISO();
                         const date = formatDateFR(dateISO);
                         const story = document.getElementById('post-story').value.trim();
@@ -1135,6 +1183,7 @@
                                 category,
                                 fabric,
                                 pattern,
+                                madeFor,
                                 dateISO,
                                 date,
                                 story,
@@ -1156,6 +1205,7 @@
                                 category,
                                 fabric,
                                 pattern,
+                                madeFor,
                                 dateISO,
                                 date,
                                 story,
@@ -1667,6 +1717,7 @@
                         p.category || '',
                         p.fabric || '',
                         p.pattern || '',
+                        p.madeFor || '',
                         p.story || '',
                         p.date || ''
                     ].join(' ').toLowerCase();
@@ -1822,6 +1873,16 @@
             document.getElementById('modal-title').textContent = post.title;
             document.getElementById('modal-fabric').textContent = post.fabric;
             document.getElementById('modal-pattern').textContent = post.pattern;
+            const madeForWrap = document.getElementById('modal-made-for-wrap');
+            const madeForEl = document.getElementById('modal-made-for');
+            if (madeForWrap && madeForEl) {
+                if (post.madeFor && post.madeFor.trim()) {
+                    madeForEl.textContent = `Pour ${post.madeFor}`;
+                    madeForWrap.classList.remove('hidden');
+                } else {
+                    madeForWrap.classList.add('hidden');
+                }
+            }
             document.getElementById('modal-story').textContent = post.story;
             updateModalLikeUI(post);
             const comments = Array.isArray(post.comments) ? post.comments : [];
@@ -2029,6 +2090,8 @@
             document.getElementById('post-category').value = post.category || 'Vêtements';
             document.getElementById('post-fabric').value = post.fabric || '';
             document.getElementById('post-pattern').value = post.pattern || '';
+            const madeForInput = document.getElementById('post-made-for');
+            if (madeForInput) madeForInput.value = post.madeFor || '';
             document.getElementById('post-story').value = post.story || '';
             const rawDate = post.dateISO || getTodayISO();
             document.getElementById('post-date-input').value = rawDate.slice(0, 7);
@@ -2123,6 +2186,7 @@
                                     <span><strong class="text-ink">Date :</strong> ${p.date}</span>
                                     <span><strong class="text-ink">Tissu :</strong> ${p.fabric}</span>
                                     <span><strong class="text-ink">Fournisseurs :</strong> ${p.pattern}</span>
+                                    ${p.madeFor ? `<span><strong class="text-ink">Confectionné pour :</strong> ${p.madeFor}</span>` : ''}
                                 </div>
                             </div>
 
