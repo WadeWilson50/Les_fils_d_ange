@@ -366,6 +366,14 @@
                             </span>
                         </label>
 
+                        <label class="flex items-center gap-3 p-3.5 rounded-xl bg-linen/80 border border-sand cursor-pointer hover:border-terracotta/40 transition select-none">
+                            <input type="checkbox" id="post-hidden" class="w-4 h-4 rounded accent-[#C06C56]">
+                            <span class="flex items-center gap-1.5 text-sm font-medium text-ink">
+                                <i data-lucide="gift" class="w-4 h-4 text-terracotta"></i>
+                                Masquer aux invitées (affiché en « Projet surprise »)
+                            </span>
+                        </label>
+
                         <div class="flex items-center justify-end gap-3 pt-2">
                             <button type="button" onclick="cancelEditPost()" class="px-5 py-2.5 rounded-xl border border-sand text-sm text-stone-600 hover:bg-sand/50 transition">
                                 Annuler
@@ -1202,6 +1210,7 @@
                         const date = formatDateFR(dateISO);
                         const story = document.getElementById('post-story').value.trim();
                         const isFeatured = Boolean(document.getElementById('post-featured')?.checked);
+                        const isHidden = Boolean(document.getElementById('post-hidden')?.checked);
 
                         if (uploadedImages.length === 0) {
                             uploadedImages = ['https://placehold.co/800x600/EAE3D9/4A4238?text=Creation+Couture'];
@@ -1220,6 +1229,7 @@
                                 date,
                                 story,
                                 isFeatured,
+                                isHidden,
                                 image: safeImages[0],
                                 images: safeImages,
                                 comments: existing && Array.isArray(existing.comments) ? existing.comments : [],
@@ -1243,6 +1253,7 @@
                                 date,
                                 story,
                                 isFeatured,
+                                isHidden,
                                 image: safeImages[0],
                                 images: safeImages,
                                 includeInBook: true,
@@ -1761,6 +1772,8 @@
             if (searchQuery) {
                 const keywords = searchQuery.split(/\s+/).filter(Boolean);
                 filtered = filtered.filter(p => {
+                    // Les projets masqués ne sont pas cherchables par les invitées
+                    if (p.isHidden && !isEffectiveAdmin()) return false;
                     const haystack = [
                         p.title || '',
                         p.category || '',
@@ -1786,12 +1799,38 @@
             const canReorder = isEffectiveAdmin() && sortMode === 'custom' && !isLayoutLocked && activeCategory === 'Toutes' && !searchQuery;
 
             grid.innerHTML = filtered.map((post, idx) => {
+                // Vignette dédiée « Projet Surprise » pour les invitées
+                if (post.isHidden && !isEffectiveAdmin()) {
+                    return `
+                    <article class="bg-white rounded-3xl border border-dashed border-terracotta/40 overflow-hidden shadow-sm flex flex-col">
+                        <div class="relative aspect-[4/3] bg-gradient-to-br from-linen via-sand/70 to-terracotta/10 flex flex-col items-center justify-center p-6 text-center">
+                            <div class="w-16 h-16 rounded-full bg-white shadow-md border border-sand flex items-center justify-center text-terracotta mb-3">
+                                <i data-lucide="gift" class="w-8 h-8"></i>
+                            </div>
+                            <span class="px-3 py-1 rounded-full bg-terracotta text-white text-[10px] font-semibold uppercase tracking-widest shadow-sm">
+                                En cours de création
+                            </span>
+                        </div>
+                        <div class="p-5 flex-1 flex flex-col items-center text-center">
+                            <div class="text-xs text-stone-400 mb-1.5">Chut… c'est un secret</div>
+                            <h3 class="font-serif text-xl font-semibold text-ink mb-2">Projet Surprise</h3>
+                            <p class="text-sm text-stone-500 mb-4">Une nouvelle pièce est actuellement sur la machine à coudre. Revenez bientôt pour la découvrir !</p>
+                            <div class="mt-auto pt-3 border-t border-sand w-full flex items-center justify-center text-xs text-terracotta font-medium gap-1.5">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                <span>À découvrir prochainement</span>
+                            </div>
+                        </div>
+                    </article>
+                    `;
+                }
+
                 const imgs = (post.images && post.images.length > 0) ? post.images : [post.image];
                 const hasMultiple = imgs.length > 1;
                 const currentIdx = Math.min(cardImageIndices[post.id] || 0, imgs.length - 1);
                 cardImageIndices[post.id] = currentIdx;
                 const showNew = isNewPost(post);
                 const showFeatured = Boolean(post.isFeatured);
+                const showHiddenBadge = Boolean(post.isHidden) && isEffectiveAdmin();
 
                 return `
                 <article onclick="openPostModal('${post.id}')"
@@ -1803,6 +1842,11 @@
                             <span class="px-3 py-1 rounded-full bg-white/90 backdrop-blur text-[11px] font-medium text-ink shadow-sm">
                                 ${post.category}
                             </span>
+                            ${showHiddenBadge ? `
+                            <span class="px-2.5 py-1 rounded-full bg-ink/85 text-white text-[10px] font-semibold shadow-sm flex items-center gap-1">
+                                <i data-lucide="eye-off" class="w-3 h-3"></i> Surprise
+                            </span>
+                            ` : ''}
                             ${showNew ? `
                             <span class="px-2.5 py-1 rounded-full bg-sage text-white text-[10px] font-semibold shadow-sm tracking-wide uppercase">
                                 Nouveau
@@ -1909,6 +1953,7 @@
         function openPostModal(id) {
             const post = posts.find(p => p.id === id);
             if (!post) return;
+            if (post.isHidden && !isEffectiveAdmin()) return;
             activePostId = id;
 
             modalCurrentImages = (post.images && post.images.length > 0) ? post.images : [post.image];
@@ -1934,6 +1979,9 @@
             const modalBadges = document.getElementById('modal-badges');
             if (modalBadges) {
                 const badgesHtml = [];
+                if (post.isHidden && isEffectiveAdmin()) {
+                    badgesHtml.push(`<span class="px-2.5 py-0.5 rounded-full bg-ink text-white text-[11px] font-semibold flex items-center gap-1"><i data-lucide="eye-off" class="w-3 h-3"></i> Masqué (Projet surprise)</span>`);
+                }
                 if (isNewPost(post)) {
                     badgesHtml.push(`<span class="px-2.5 py-0.5 rounded-full bg-sage text-white text-[11px] font-semibold uppercase tracking-wide">Nouveau</span>`);
                 }
@@ -2150,6 +2198,8 @@
             document.getElementById('form-submit-btn').querySelector('span').textContent = 'Publier sur le blog';
             const featuredInput = document.getElementById('post-featured');
             if (featuredInput) featuredInput.checked = false;
+            const hiddenInput = document.getElementById('post-hidden');
+            if (hiddenInput) hiddenInput.checked = false;
             uploadedImages = [];
             renderImagesPreview();
         }
@@ -2174,6 +2224,8 @@
             document.getElementById('post-story').value = post.story || '';
             const featuredInput = document.getElementById('post-featured');
             if (featuredInput) featuredInput.checked = Boolean(post.isFeatured);
+            const hiddenInput = document.getElementById('post-hidden');
+            if (hiddenInput) hiddenInput.checked = Boolean(post.isHidden);
             const rawDate = post.dateISO || getTodayISO();
             document.getElementById('post-date-input').value = rawDate.slice(0, 7);
 
@@ -2201,6 +2253,8 @@
             document.getElementById('post-story').value = post.story || '';
             const featuredInput = document.getElementById('post-featured');
             if (featuredInput) featuredInput.checked = Boolean(post.isFeatured);
+            const hiddenInput = document.getElementById('post-hidden');
+            if (hiddenInput) hiddenInput.checked = Boolean(post.isHidden);
             document.getElementById('post-date-input').value = getTodayISO();
 
             uploadedImages = (post.images && post.images.length > 0) ? [...post.images] : (post.image ? [post.image] : []);
@@ -2213,7 +2267,7 @@
         }
 
         function renderBook() {
-            const sortedPosts = getSortedPosts();
+            const sortedPosts = getSortedPosts().filter(p => !p.isHidden || isEffectiveAdmin());
             const chips = document.getElementById('book-selection-chips');
             chips.innerHTML = sortedPosts.map(p => `
                 <button onclick="toggleBookPost('${p.id}')" class="px-3 py-1.5 rounded-full text-xs font-medium border transition flex items-center gap-1.5 ${p.includeInBook ? 'bg-terracotta text-white border-terracotta' : 'bg-linen text-stone-500 border-sand'}">
