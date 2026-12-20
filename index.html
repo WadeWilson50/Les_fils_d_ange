@@ -137,6 +137,10 @@
 
                 <!-- Bouton déconnexion -->
                 <div class="flex items-center gap-2">
+                    <button type="button" id="toggle-guest-view-btn" onclick="toggleGuestPreview()" class="admin-only hidden px-3 py-2 rounded-full bg-white border border-sand text-xs text-stone-600 hover:text-terracotta hover:border-terracotta/40 transition flex items-center gap-1.5" title="Voir le site comme une invitée">
+                        <i data-lucide="eye" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Vue invitée</span>
+                    </button>
                     <button onclick="openInviteModal()" class="admin-only hidden p-2.5 rounded-full bg-white border border-sand text-stone-600 hover:text-terracotta hover:border-terracotta/40 transition" title="Gérer les invitations">
                         <i data-lucide="key-round" class="w-4 h-4"></i>
                     </button>
@@ -147,6 +151,19 @@
                 </div>
             </div>
         </header>
+
+        <!-- Bandeau affiché uniquement quand l'admin prévisualise la vue invitée -->
+        <div id="guest-preview-banner" class="no-print hidden bg-ink text-white text-xs py-2.5 px-4">
+            <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-center gap-3">
+                <span class="flex items-center gap-1.5">
+                    <i data-lucide="eye" class="w-3.5 h-3.5 text-terracotta"></i>
+                    <span>Vous prévisualisez le site en tant que <strong>compte Google invité</strong>.</span>
+                </span>
+                <button type="button" onclick="toggleGuestPreview()" class="px-3 py-1 rounded-full bg-terracotta hover:bg-terracottaDark text-white font-medium transition">
+                    Revenir en mode Administrateur
+                </button>
+            </div>
+        </div>
 
         <!-- Contenu dynamique -->
         <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 pb-24 md:pb-12">
@@ -511,6 +528,7 @@
         };
 
         let currentUser = null; // { name, role: 'guest' | 'admin' }
+        let isGuestPreview = false;
         let activeCategory = 'Toutes';
         let activePostId = null;
         let sortMode = 'date'; // 'date' | 'custom'
@@ -852,20 +870,54 @@
         }
 
         // --- GESTION CONNEXION & RÔLES ---
-        function enterApp() {
-            document.getElementById('auth-screen').classList.add('hidden');
-            document.getElementById('app-shell').classList.remove('hidden');
+        function isRealAdmin() {
+            return Boolean(currentUser && currentUser.role === 'admin');
+        }
 
-            const isAdmin = currentUser.role === 'admin';
-            document.getElementById('user-badge').textContent = isAdmin
-                ? `Bonjour ${currentUser.name} • Créatrice`
-                : `Bienvenue ${currentUser.name} • Invitée`;
+        function isEffectiveAdmin() {
+            return isRealAdmin() && !isGuestPreview;
+        }
+
+        function applyRoleUI() {
+            const effectiveAdmin = isEffectiveAdmin();
+            const badge = document.getElementById('user-badge');
+            if (badge && currentUser) {
+                badge.textContent = effectiveAdmin
+                    ? `Bonjour ${currentUser.name} • Créatrice`
+                    : (isGuestPreview
+                        ? `Aperçu Invitée • ${currentUser.name}`
+                        : `Bienvenue ${currentUser.name} • Invitée`);
+            }
 
             document.querySelectorAll('.admin-only').forEach(el => {
-                if (isAdmin) el.classList.remove('hidden');
+                if (effectiveAdmin) el.classList.remove('hidden');
                 else el.classList.add('hidden');
             });
 
+            const banner = document.getElementById('guest-preview-banner');
+            if (banner) {
+                banner.classList.toggle('hidden', !(isRealAdmin() && isGuestPreview));
+            }
+        }
+
+        function toggleGuestPreview() {
+            if (!isRealAdmin()) return;
+            isGuestPreview = !isGuestPreview;
+            applyRoleUI();
+            if (isGuestPreview && !document.getElementById('view-add').classList.contains('hidden')) {
+                switchTab('blog');
+            }
+            renderPosts();
+            renderBook();
+            lucide.createIcons();
+        }
+
+        function enterApp() {
+            isGuestPreview = false;
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('app-shell').classList.remove('hidden');
+
+            applyRoleUI();
             switchTab('blog');
             lucide.createIcons();
         }
@@ -875,6 +927,7 @@
                 window.signOutFromGoogle();
             }
             currentUser = null;
+            isGuestPreview = false;
             document.getElementById('app-shell').classList.add('hidden');
             document.getElementById('auth-screen').classList.remove('hidden');
         }
@@ -924,7 +977,7 @@
                 return;
             }
 
-            const canReorder = currentUser && currentUser.role === 'admin' && sortMode === 'custom' && activeCategory === 'Toutes';
+            const canReorder = isEffectiveAdmin() && sortMode === 'custom' && activeCategory === 'Toutes';
 
             grid.innerHTML = filtered.map((post, idx) => `
                 <article onclick="openPostModal('${post.id}')" class="group cursor-pointer bg-white rounded-3xl border border-sand overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition duration-300 flex flex-col">
