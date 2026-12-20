@@ -349,7 +349,7 @@
                             <h2 class="font-serif text-2xl sm:text-3xl font-semibold text-ink">Composer un Book</h2>
                             <p class="text-sm text-stone-500 mt-1">Personnalisez le titre, cochez les créations à inclure et imprimez ou enregistrez en PDF.</p>
                         </div>
-                        <button onclick="window.print()" class="px-6 py-3 rounded-xl bg-ink hover:bg-stone-800 text-white text-sm font-medium shadow-md transition flex items-center justify-center gap-2 shrink-0">
+                        <button type="button" onclick="exportBookPDF()" class="px-6 py-3 rounded-xl bg-ink hover:bg-stone-800 text-white text-sm font-medium shadow-md transition flex items-center justify-center gap-2 shrink-0">
                             <i data-lucide="printer" class="w-4 h-4"></i>
                             Imprimer / Exporter PDF
                         </button>
@@ -1561,279 +1561,57 @@
         function closeInviteModal() {
             document.getElementById('invite-modal').classList.add('hidden');
         }
-    </script>
 
-    <!-- ==================== CONNEXION FIREBASE (FIRESTORE & AUTH) ==================== -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'les-fils-dange';
-        const firebaseConfig = typeof __firebase_config !== 'undefined'
-            ? JSON.parse(__firebase_config)
-            : {
-                apiKey: "AIzaSyDpJ1LM_FffhLvmLHqS0TGgyjbmV5Kg_Ws",
-                authDomain: "les-fils-dange.firebaseapp.com",
-                projectId: "les-fils-dange",
-                storageBucket: "les-fils-dange.firebasestorage.app",
-                messagingSenderId: "340413200296",
-                appId: "1:340413200296:web:ebb21b4acaf4b393eecf9d"
-            };
-
-        if (firebaseConfig.apiKey && firebaseConfig.apiKey !== "VOTRE_API_KEY") {
-            const app = initializeApp(firebaseConfig);
-            const auth = getAuth(app);
-            const db = getFirestore(app);
-            const googleProvider = new GoogleAuthProvider();
-            let currentAuthUser = null;
-
-            async function handleAuthenticatedUser(user) {
-                if (!user) return;
-                const email = (user.email || '').toLowerCase();
-                const isAdmin = ADMIN_EMAILS.includes(email);
-
-                // Vérification de la liste des invitées autorisées pour les non-admins
-                let isAllowedGuest = false;
-                if (!isAdmin) {
-                    try {
-                        const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
-                        const snap = await getDoc(settingsDoc);
-                        if (snap.exists() && Array.isArray(snap.data().allowedEmails)) {
-                            allowedGuestEmails = snap.data().allowedEmails;
-                            isAllowedGuest = allowedGuestEmails.includes(email);
-                        }
-                    } catch (err) {
-                        console.error("Erreur lors de la vérification des accès :", err);
-                    }
+        async function saveHomeTexts() {
+            const btn = document.querySelector('#invite-modal button[onclick="saveHomeTexts()"]');
+            const originalText = btn ? btn.textContent : 'Enregistrer les textes';
+            try {
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = 'Enregistrement...';
                 }
+                const welcomeText = document.getElementById('edit-welcome-text').value.trim();
+                const journalSubtitle = document.getElementById('edit-journal-subtitle').value.trim();
+                const journalTitle = document.getElementById('edit-journal-title').value.trim();
+                const instagramUrl = (document.getElementById('edit-instagram-url')?.value || '').trim();
 
-                if (!isAdmin && !isAllowedGuest) {
-                    const errEl = document.getElementById('auth-error');
-                    errEl.textContent = `Le compte ${user.email} n'est pas autorisé à accéder à cet espace privé. Demandez une invitation à l'administratrice.`;
-                    errEl.classList.remove('hidden');
-                    await signOut(auth);
-                    return;
-                }
-
-                currentAuthUser = user;
-                currentUser = {
-                    name: user.displayName || user.email || 'Invitée',
-                    email: user.email || '',
-                    role: isAdmin ? 'admin' : 'guest'
+                homeTexts = {
+                    welcomeText: welcomeText || homeTexts.welcomeText,
+                    journalSubtitle: journalSubtitle || homeTexts.journalSubtitle,
+                    journalTitle: journalTitle || homeTexts.journalTitle,
+                    instagramUrl
                 };
-                document.getElementById('auth-error').classList.add('hidden');
-                enterApp();
-                listenToData();
-            }
+                applyHomeTexts();
 
-            onAuthStateChanged(auth, (user) => {
-                if (user) {
-                    handleAuthenticatedUser(user);
-                } else {
-                    currentAuthUser = null;
-                    currentUser = null;
-                    document.getElementById('app-shell').classList.add('hidden');
-                    document.getElementById('auth-screen').classList.remove('hidden');
+                if (window.saveHomeTextsToCloud) {
+                    const timeoutPromise = new Promise((_, reject) =>
+                        setTimeout(() => reject(new Error("Délai dépassé : vérifiez votre connexion ou les règles Firebase.")), 6000)
+                    );
+                    await Promise.race([window.saveHomeTextsToCloud(homeTexts), timeoutPromise]);
                 }
-            });
-
-            // Charge le logo et le texte d'accueil dès l'ouverture de la page (même avant connexion)
-            async function loadPublicSettings() {
-                try {
-                    const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
-                    const snap = await getDoc(settingsDoc);
-                    if (snap.exists()) {
-                        const data = snap.data();
-                        if (data.logo !== undefined) {
-                            customLogoDataUrl = data.logo || null;
-                            applySiteLogo();
-                        }
-                        if (data.homeTexts) {
-                            homeTexts = { ...homeTexts, ...data.homeTexts };
-                            applyHomeTexts();
-                        }
-                    }
-                } catch (err) {
-                    // Normal si les règles Firestore exigent d'être connecté pour lire settings/site
-                    console.debug("Paramètres publics non chargés avant connexion :", err);
+                showSettingsToast("Textes et lien Instagram enregistrés !");
+            } catch (err) {
+                console.error("Erreur lors de la sauvegarde des textes :", err);
+                showSettingsToast("Impossible d'enregistrer : " + (err && err.message ? err.message : "vérifiez Firebase."), true);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = originalText;
                 }
             }
-            loadPublicSettings();
+        }
 
-            window.signInWithGoogle = async () => {
-                const err = document.getElementById('auth-error');
+        function exportBookPDF() {
+            renderBook();
+            setTimeout(() => {
                 try {
-                    const result = await signInWithPopup(auth, googleProvider);
-                    handleAuthenticatedUser(result.user);
-                } catch (error) {
-                    console.error("Erreur de connexion Google :", error);
-                    err.textContent = "Impossible de se connecter avec Google. Vérifiez que les fenêtres pop-up sont autorisées.";
-                    err.classList.remove('hidden');
-                }
-            };
-
-            window.signOutFromGoogle = async () => {
-                try {
-                    await signOut(auth);
-                } catch (error) {
-                    console.error("Erreur de déconnexion :", error);
-                }
-            };
-
-            function listenToData() {
-                if (!currentAuthUser) return;
-
-                // Écoute des créations en temps réel
-                const postsCol = collection(db, 'artifacts', appId, 'public', 'data', 'posts');
-                onSnapshot(postsCol, (snapshot) => {
-                    if (!snapshot.empty) {
-                        const fetched = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-                        fetched.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-                        posts = fetched;
-                        renderPosts();
-                        renderBook();
-                        if (activePostId) {
-                            const updated = posts.find(p => p.id === activePostId);
-                            if (updated && !document.getElementById('post-modal').classList.contains('hidden')) {
-                                openPostModal(activePostId);
-                            }
-                        }
-                    }
-                }, (error) => {
-                    console.error("Erreur de lecture des créations :", error);
-                });
-
-                // Écoute du logo personnalisé et des textes d'accueil
-                const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
-                onSnapshot(settingsDoc, (snap) => {
-                    if (snap.exists()) {
-                        const data = snap.data();
-                        if (data.logo !== undefined) {
-                            customLogoDataUrl = data.logo || null;
-                            applySiteLogo();
-                        }
-                        if (data.homeTexts) {
-                            homeTexts = { ...homeTexts, ...data.homeTexts };
-                            applyHomeTexts();
-                        }
-                        if (Array.isArray(data.allowedEmails)) {
-                            allowedGuestEmails = data.allowedEmails;
-                            renderAuthorizedEmails();
-                        }
-                        if (data.sortMode) {
-                            sortMode = data.sortMode;
-                            const sel = document.getElementById('sort-mode-select');
-                            if (sel) sel.value = sortMode;
-                            renderPosts();
-                            renderBook();
-                        }
-                    }
-                }, (error) => {
-                    console.error("Erreur de lecture des paramètres :", error);
-                });
-            }
-
-            // Fonctions exposées à l'interface
-            window.savePostToCloud = async (newPost) => {
-                if (!currentAuthUser) {
-                    throw new Error("Vous n'êtes pas connecté(e) à Google.");
-                }
-                const postsCol = collection(db, 'artifacts', appId, 'public', 'data', 'posts');
-                await addDoc(postsCol, newPost);
-            };
-
-            window.updatePostInCloud = async (postId, updatedFields) => {
-                if (!currentAuthUser) {
-                    throw new Error("Vous n'êtes pas connecté(e) à Google.");
-                }
-                const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
-                await setDoc(postRef, updatedFields, { merge: true });
-            };
-
-            window.deletePostFromCloud = async (postId) => {
-                if (!currentAuthUser) return;
-                try {
-                    const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
-                    await deleteDoc(postRef);
+                    window.focus();
+                    window.print();
                 } catch (err) {
-                    console.error("Erreur lors de la suppression de la création :", err);
+                    console.error("Erreur d'impression / export PDF :", err);
+                    showSettingsToast("Votre navigateur a bloqué l'impression. Essayez Ctrl+P (ou Cmd+P).", true);
                 }
-            };
-
-            window.updatePostBookFlagInCloud = async (postId, includeInBook) => {
-                if (!currentAuthUser) return;
-                try {
-                    const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
-                    await setDoc(postRef, { includeInBook }, { merge: true });
-                } catch (err) {
-                    console.error("Erreur lors de la mise à jour du Book :", err);
-                }
-            };
-
-            window.updatePostCommentsInCloud = async (postId, comments) => {
-                if (!currentAuthUser) return;
-                try {
-                    const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
-                    await setDoc(postRef, { comments }, { merge: true });
-                } catch (err) {
-                    console.error("Erreur lors de la sauvegarde du commentaire :", err);
-                }
-            };
-
-            window.saveLogoToCloud = async (logoDataUrl) => {
-                if (!currentAuthUser) {
-                    throw new Error("Vous n'êtes pas connecté(e) à Google.");
-                }
-                const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
-                await setDoc(settingsDoc, { logo: logoDataUrl || '' }, { merge: true });
-            };
-
-            window.saveHomeTextsToCloud = async (texts) => {
-                if (!currentAuthUser) {
-                    throw new Error("Vous n'êtes pas connecté(e) à Google.");
-                }
-                const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
-                await setDoc(settingsDoc, { homeTexts: texts }, { merge: true });
-            };
-
-            window.saveAllowedEmailsToCloud = async (emails) => {
-                if (!currentAuthUser) return;
-                try {
-                    const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
-                    await setDoc(settingsDoc, { allowedEmails: emails }, { merge: true });
-                } catch (err) {
-                    console.error("Erreur lors de la sauvegarde des comptes autorisés :", err);
-                }
-            };
-
-            window.saveSortModeToCloud = async (mode) => {
-                if (!currentAuthUser) return;
-                try {
-                    const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
-                    await setDoc(settingsDoc, { sortMode: mode }, { merge: true });
-                } catch (err) {
-                    console.error("Erreur lors de la sauvegarde du mode de tri :", err);
-                }
-            };
-
-            window.savePostsOrderToCloud = async (orders) => {
-                if (!currentAuthUser) return;
-                try {
-                    await Promise.all(orders.map(({ id, orderIndex }) => {
-                        const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', id);
-                        return setDoc(postRef, { orderIndex }, { merge: true });
-                    }));
-                } catch (err) {
-                    console.error("Erreur lors de la sauvegarde de l'ordre des articles :", err);
-                }
-            };
-        } else {
-            window.signInWithGoogle = () => {
-                const err = document.getElementById('auth-error');
-                err.textContent = "Firebase n'est pas encore configuré : renseignez votre firebaseConfig pour activer la connexion Google.";
-                err.classList.remove('hidden');
-            };
+            }, 150);
         }
     </script>
 </body>
