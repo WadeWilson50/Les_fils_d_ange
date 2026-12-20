@@ -286,6 +286,7 @@
                                 <span>Publier sur le blog</span>
                             </button>
                         </div>
+                        <div id="post-form-status" class="hidden text-xs rounded-xl p-3 border"></div>
                     </form>
                 </div>
             </section>
@@ -485,8 +486,6 @@
                 </button>
             </div>
 
-            <div id="copy-toast" class="hidden text-center text-xs text-sage font-medium mt-3">Code copié dans le presse-papier !</div>
-        </div>
             <div id="copy-toast" class="hidden text-center text-xs text-sage font-medium mt-3">Modifications enregistrées !</div>
         </div>
     </div>
@@ -690,18 +689,44 @@
             // Soumission d'une nouvelle création ou mise à jour
             document.getElementById('post-form').addEventListener('submit', async (e) => {
                 e.preventDefault();
-                const editingId = document.getElementById('editing-post-id').value;
-                const title = document.getElementById('post-title').value.trim();
-                const category = document.getElementById('post-category').value;
-                const fabric = document.getElementById('post-fabric').value.trim() || 'Non précisé';
-                const pattern = document.getElementById('post-pattern').value.trim() || 'Non précisé';
-                const story = document.getElementById('post-story').value.trim();
-                const dateISO = document.getElementById('post-date-input').value || getTodayISO();
-                const formattedDate = formatDateFR(dateISO);
+                const statusEl = document.getElementById('post-form-status');
+                const submitBtn = document.getElementById('form-submit-btn');
+                const submitSpan = submitBtn ? submitBtn.querySelector('span') : null;
+                const originalLabel = submitSpan ? submitSpan.textContent : 'Enregistrer';
 
-                if (editingId) {
-                    const existing = posts.find(p => p.id === editingId);
-                    if (existing) {
+                const showStatus = (msg, isError = false) => {
+                    if (!statusEl) return;
+                    statusEl.textContent = msg;
+                    statusEl.className = isError
+                        ? 'text-xs rounded-xl p-3 border bg-red-50 border-red-200 text-red-700'
+                        : 'text-xs rounded-xl p-3 border bg-emerald-50 border-emerald-200 text-emerald-700';
+                };
+
+                try {
+                    if (submitBtn) submitBtn.disabled = true;
+                    if (submitSpan) submitSpan.textContent = 'Enregistrement...';
+                    if (statusEl) statusEl.classList.add('hidden');
+
+                    const editingId = document.getElementById('editing-post-id').value;
+                    const title = document.getElementById('post-title').value.trim();
+                    const category = document.getElementById('post-category').value;
+                    const fabric = document.getElementById('post-fabric').value.trim() || 'Non précisé';
+                    const pattern = document.getElementById('post-pattern').value.trim() || 'Non précisé';
+                    const story = document.getElementById('post-story').value.trim();
+                    const dateISO = document.getElementById('post-date-input').value || getTodayISO();
+                    const formattedDate = formatDateFR(dateISO);
+
+                    if (!title) {
+                        showStatus("Veuillez renseigner un titre.", true);
+                        return;
+                    }
+
+                    if (editingId) {
+                        const existing = posts.find(p => p.id === editingId);
+                        if (!existing) {
+                            showStatus("Article introuvable. Veuillez recharger la page.", true);
+                            return;
+                        }
                         const finalImages = uploadedImages.length > 0
                             ? [...uploadedImages]
                             : (existing.images && existing.images.length > 0 ? existing.images : [existing.image]);
@@ -716,92 +741,54 @@
                             image: finalImages[0],
                             images: finalImages
                         };
-                        Object.assign(existing, updatedFields);
-                        renderPosts();
-                        renderBook();
+
                         if (window.updatePostInCloud) {
                             await window.updatePostInCloud(editingId, updatedFields);
                         }
-                    }
-                } else {
-                    const defaultImg = `https://placehold.co/800x600/E6DDD0/4A3D31?text=${encodeURIComponent(title)}`;
-                    const finalImages = uploadedImages.length > 0 ? [...uploadedImages] : [defaultImg];
-                    const newPost = {
-                        title,
-                        category,
-                        date: formattedDate,
-                        dateISO,
-                        orderIndex: -1,
-                        fabric,
-                        pattern,
-                        image: finalImages[0],
-                        images: finalImages,
-                        story,
-                        includeInBook: true,
-                        comments: [],
-                        createdAt: new Date((dateISO.length === 7 ? dateISO + '-01' : dateISO) + 'T12:00:00').getTime()
-                    };
-
-                    if (window.savePostToCloud) {
-                        await window.savePostToCloud(newPost);
-                    } else {
-                        newPost.id = 'p' + Date.now();
-                        posts.unshift(newPost);
+                        Object.assign(existing, updatedFields);
                         renderPosts();
                         renderBook();
+                        showStatus("Modifications enregistrées !", false);
+                    } else {
+                        const defaultImg = `https://placehold.co/800x600/E6DDD0/4A3D31?text=${encodeURIComponent(title)}`;
+                        const finalImages = uploadedImages.length > 0 ? [...uploadedImages] : [defaultImg];
+                        const newPost = {
+                            title,
+                            category,
+                            date: formattedDate,
+                            dateISO,
+                            orderIndex: -1,
+                            fabric,
+                            pattern,
+                            image: finalImages[0],
+                            images: finalImages,
+                            story,
+                            includeInBook: true,
+                            comments: [],
+                            createdAt: new Date((dateISO.length === 7 ? dateISO + '-01' : dateISO) + 'T12:00:00').getTime()
+                        };
+
+                        if (window.savePostToCloud) {
+                            await window.savePostToCloud(newPost);
+                        } else {
+                            newPost.id = 'p' + Date.now();
+                            posts.unshift(newPost);
+                            renderPosts();
+                            renderBook();
+                        }
+                        showStatus("Création publiée !", false);
                     }
-                }
 
-                resetPostForm();
-                switchTab('blog');
-            });
-
-            // Import de plusieurs photos (format entier préservé + compression automatique)
-            document.getElementById('post-image-input').addEventListener('change', async (e) => {
-                const files = Array.from(e.target.files || []);
-                if (files.length === 0) return;
-                for (const file of files) {
-                    const compressed = await compressImageFile(file, 1200, 0.72);
-                    uploadedImages.push(compressed);
-                }
-                renderImagesPreview();
-                e.target.value = '';
-            });
-
-            // Navigation clavier dans la visionneuse plein écran
-            document.addEventListener('keydown', (e) => {
-                const lb = document.getElementById('lightbox-modal');
-                if (!lb || lb.classList.contains('hidden')) return;
-                if (e.key === 'Escape') closeLightbox();
-                if (e.key === 'ArrowLeft') changeLightboxImage(-1);
-                if (e.key === 'ArrowRight') changeLightboxImage(1);
-            });
-
-            // Ajout d'un commentaire
-            document.getElementById('comment-form').addEventListener('submit', async (e) => {
-                e.preventDefault();
-                if (!activePostId) return;
-                const input = document.getElementById('comment-input');
-                const text = input.value.trim();
-                if (!text) return;
-
-                const post = posts.find(p => p.id === activePostId);
-                if (!post) return;
-
-                const newComment = {
-                    author: currentUser ? currentUser.name : 'Invitée',
-                    date: new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }),
-                    text
-                };
-                if (!Array.isArray(post.comments)) post.comments = [];
-                post.comments.push(newComment);
-                input.value = '';
-
-                openPostModal(activePostId);
-                renderPosts();
-
-                if (window.updatePostCommentsInCloud) {
-                    await window.updatePostCommentsInCloud(activePostId, post.comments);
+                    setTimeout(() => {
+                        resetPostForm();
+                        switchTab('blog');
+                    }, 400);
+                } catch (err) {
+                    console.error("Erreur lors de la sauvegarde :", err);
+                    showStatus("Impossible d'enregistrer : " + (err && err.message ? err.message : "vérifiez votre connexion ou les règles Firebase."), true);
+                } finally {
+                    if (submitBtn) submitBtn.disabled = false;
+                    if (submitSpan) submitSpan.textContent = originalLabel;
                 }
             });
 
@@ -1553,13 +1540,19 @@
 
             // Fonctions exposées à l'interface
             window.savePostToCloud = async (newPost) => {
-                if (!currentAuthUser) return;
-                try {
-                    const postsCol = collection(db, 'artifacts', appId, 'public', 'data', 'posts');
-                    await addDoc(postsCol, newPost);
-                } catch (err) {
-                    console.error("Erreur lors de l'enregistrement de la création :", err);
+                if (!currentAuthUser) {
+                    throw new Error("Vous n'êtes pas connecté(e) à Google.");
                 }
+                const postsCol = collection(db, 'artifacts', appId, 'public', 'data', 'posts');
+                await addDoc(postsCol, newPost);
+            };
+
+            window.updatePostInCloud = async (postId, updatedFields) => {
+                if (!currentAuthUser) {
+                    throw new Error("Vous n'êtes pas connecté(e) à Google.");
+                }
+                const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
+                await setDoc(postRef, updatedFields, { merge: true });
             };
 
             window.updatePostInCloud = async (postId, updatedFields) => {
