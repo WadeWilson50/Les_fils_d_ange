@@ -659,6 +659,53 @@
         </div>
     </div>
 
+    <!-- ==================== MODALE AJUSTEMENT / RECADRAGE DU LOGO ==================== -->
+    <div id="logo-crop-modal" class="no-print hidden fixed inset-0 z-[70] bg-ink/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl fade-in text-center space-y-4">
+            <h3 class="font-serif text-xl font-semibold text-ink">Ajuster le logo</h3>
+            <p class="text-xs text-stone-500">Glissez l'image pour la centrer dans le cercle et utilisez le curseur pour zoomer.</p>
+
+            <div class="relative w-56 h-56 mx-auto rounded-full overflow-hidden border-2 border-terracotta/50 bg-white shadow-inner cursor-move touch-none">
+                <canvas id="logo-crop-canvas" width="448" height="448" class="w-full h-full block"></canvas>
+            </div>
+
+            <div class="flex items-center gap-3 px-2">
+                <i data-lucide="zoom-out" class="w-4 h-4 text-stone-400 shrink-0"></i>
+                <input type="range" id="logo-zoom-slider" min="0.5" max="3" step="0.02" value="1" class="w-full accent-[#C06C56]">
+                <i data-lucide="zoom-in" class="w-4 h-4 text-stone-400 shrink-0"></i>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1">
+                <button type="button" onclick="centerLogoCrop()" class="px-3 py-2 rounded-xl border border-sand text-xs text-stone-600 hover:bg-sand/50 transition">
+                    Centrer
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeLogoCropModal()" class="px-4 py-2 rounded-xl border border-sand text-xs text-stone-600 hover:bg-sand/50 transition">
+                        Annuler
+                    </button>
+                    <button type="button" id="save-cropped-logo-btn" onclick="confirmLogoCrop()" class="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracottaDark text-white text-xs font-medium shadow transition">
+                        Enregistrer ce logo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODALE PLEIN ÉCRAN (LIGHTBOX) ==================== -->
+    <div id="lightbox-modal" class="no-print hidden fixed inset-0 z-[80] bg-ink/90 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeLightbox()">
+        <button type="button" onclick="closeLightbox()" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition">
+            <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+        <button type="button" id="lightbox-prev" onclick="event.stopPropagation(); changeLightboxImage(-1)" class="absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition">
+            <i data-lucide="chevron-left" class="w-6 h-6"></i>
+        </button>
+        <img id="lightbox-image" src="" alt="" class="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl" onclick="event.stopPropagation()">
+        <button type="button" id="lightbox-next" onclick="event.stopPropagation(); changeLightboxImage(1)" class="absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition">
+            <i data-lucide="chevron-right" class="w-6 h-6"></i>
+        </button>
+        <div id="lightbox-counter" class="absolute bottom-4 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/50 text-white text-xs font-medium">1 / 1</div>
+    </div>
+
     <script>
         // --- ÉTAT DE L'APPLICATION ---
         // Administrateurs autorisés par adresse e-mail
@@ -1025,6 +1072,127 @@
                 openLogoCropModal(file);
                 e.target.value = '';
             });
+
+            // Import de une ou plusieurs photos pour une création
+            const postImageInput = document.getElementById('post-image-input');
+            if (postImageInput) {
+                postImageInput.addEventListener('change', async (e) => {
+                    const files = Array.from(e.target.files || []);
+                    if (files.length === 0) return;
+                    for (const file of files) {
+                        const dataUrl = await compressImageFile(file, 960, 0.62);
+                        if (dataUrl) uploadedImages.push(dataUrl);
+                    }
+                    renderImagesPreview();
+                    e.target.value = '';
+                });
+            }
+
+            // Soumission du formulaire de création / modification d'article
+            const postForm = document.getElementById('post-form');
+            if (postForm) {
+                postForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const statusEl = document.getElementById('post-form-status');
+                    const submitBtn = document.getElementById('form-submit-btn');
+                    const originalBtnText = submitBtn ? submitBtn.querySelector('span').textContent : 'Publier';
+
+                    const showStatus = (msg, type = 'info') => {
+                        if (!statusEl) return;
+                        statusEl.textContent = msg;
+                        statusEl.className = type === 'error'
+                            ? 'text-xs rounded-xl p-3 border bg-red-50 border-red-200 text-red-700'
+                            : type === 'success'
+                                ? 'text-xs rounded-xl p-3 border bg-emerald-50 border-emerald-200 text-emerald-700'
+                                : 'text-xs rounded-xl p-3 border bg-linen border-sand text-stone-600';
+                    };
+
+                    try {
+                        if (submitBtn) {
+                            submitBtn.disabled = true;
+                            submitBtn.querySelector('span').textContent = 'Enregistrement...';
+                        }
+                        showStatus('Optimisation et enregistrement en cours...');
+
+                        const editingId = document.getElementById('editing-post-id').value.trim();
+                        const title = document.getElementById('post-title').value.trim();
+                        const category = document.getElementById('post-category').value;
+                        const fabric = document.getElementById('post-fabric').value.trim() || 'Non précisé';
+                        const pattern = document.getElementById('post-pattern').value.trim() || 'Non précisé';
+                        const dateISO = document.getElementById('post-date-input').value || getTodayISO();
+                        const date = formatDateFR(dateISO);
+                        const story = document.getElementById('post-story').value.trim();
+
+                        if (uploadedImages.length === 0) {
+                            uploadedImages = ['https://placehold.co/800x600/EAE3D9/4A4238?text=Creation+Couture'];
+                        }
+                        const safeImages = await ensureImagesFitFirestore(uploadedImages);
+
+                        if (editingId) {
+                            const existing = posts.find(p => p.id === editingId);
+                            const updatedFields = {
+                                title,
+                                category,
+                                fabric,
+                                pattern,
+                                dateISO,
+                                date,
+                                story,
+                                image: safeImages[0],
+                                images: safeImages,
+                                comments: existing && Array.isArray(existing.comments) ? existing.comments : [],
+                                likes: existing && Array.isArray(existing.likes) ? existing.likes : [],
+                                includeInBook: existing ? Boolean(existing.includeInBook) : true
+                            };
+                            if (window.updatePostInCloud) {
+                                await window.updatePostInCloud(editingId, updatedFields);
+                            } else if (existing) {
+                                Object.assign(existing, updatedFields);
+                            }
+                            showStatus('Modifications enregistrées !', 'success');
+                        } else {
+                            const newPost = {
+                                title,
+                                category,
+                                fabric,
+                                pattern,
+                                dateISO,
+                                date,
+                                story,
+                                image: safeImages[0],
+                                images: safeImages,
+                                includeInBook: true,
+                                comments: [],
+                                likes: [],
+                                orderIndex: posts.length,
+                                createdAt: Date.now()
+                            };
+                            if (window.savePostToCloud) {
+                                await window.savePostToCloud(newPost);
+                            } else {
+                                posts.unshift({ id: 'p_' + Date.now(), ...newPost });
+                            }
+                            showStatus('Création publiée sur le blog !', 'success');
+                        }
+
+                        renderPosts();
+                        renderBook();
+                        setTimeout(() => {
+                            resetPostForm();
+                            if (statusEl) statusEl.classList.add('hidden');
+                            switchTab('blog');
+                        }, 700);
+                    } catch (err) {
+                        console.error("Erreur lors de l'enregistrement :", err);
+                        showStatus("Impossible d'enregistrer : " + (err && err.message ? err.message : 'vérifiez Firebase.'), 'error');
+                    } finally {
+                        if (submitBtn) {
+                            submitBtn.disabled = false;
+                            submitBtn.querySelector('span').textContent = originalBtnText;
+                        }
+                    }
+                });
+            }
 
             setupLogoCropInteractions();
         }
@@ -1872,17 +2040,6 @@
             document.getElementById('form-heading').textContent = 'Modifier la création';
             document.getElementById('form-submit-btn').querySelector('span').textContent = 'Enregistrer les modifications';
             switchTab('add');
-        }
-
-        async function deletePost(id) {
-            if (!id) return;
-            posts = posts.filter(p => p.id !== id);
-            closePostModal();
-            renderPosts();
-            renderBook();
-            if (window.deletePostFromCloud) {
-                await window.deletePostFromCloud(id);
-            }
         }
 
         function renderBook() {
