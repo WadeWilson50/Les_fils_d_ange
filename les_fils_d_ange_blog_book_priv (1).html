@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Les Fils D'ange — Espace Privé</title>
+    <!-- Chargement de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Polices Google Fonts : Playfair Display (éditorial/chic) et Inter (lecture) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <!-- Lucide Icons pour des icônes fines et élégantes -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        linen: '#FAF8F5',
+                        sand: '#F0EBE3',
+                        terracotta: '#C06C56',
+                        terracottaDark: '#A05340',
+                        sage: '#7A8B7A',
+                        ink: '#2C2A29',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FAF8F5;
+            color: #2C2A29;
+            -webkit-font-smoothing: antialiased;
+        }
+        /* Styles dédiés à l'impression / export PDF du Book */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .book-page {
+                page-break-after: always;
+                box-shadow: none !important;
+                border: none !important;
+                margin: 0 !important;
+                padding: 2cm !important;
+            }
+        }
+        .fade-in {
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans selection:bg-terracotta/20">
+
+    <!-- ==================== ÉCRAN DE CONNEXION SUR INVITATION ==================== -->
+    <div id="auth-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-linen">
+        <!-- Motif discret en arrière-plan -->
+        <div class="absolute inset-0 opacity-30 pointer-events-none" style="background-image: radial-gradient(#C06C56 0.6px, transparent 0.6px); background-size: 24px 24px;"></div>
+
+        <div class="relative w-full max-w-md bg-white rounded-3xl shadow-xl border border-sand p-8 sm:p-10 text-center fade-in">
+            <div class="site-logo-container w-16 h-16 mx-auto mb-5 rounded-full bg-sand flex items-center justify-center text-terracotta overflow-hidden">
+                <i data-lucide="scissors" class="w-8 h-8"></i>
+            </div>
+            <h1 class="font-serif text-3xl font-semibold text-ink mb-2">Les Fils D'ange</h1>
+            <p id="welcome-text" class="text-sm text-stone-500 mb-6 leading-relaxed">
+                Un espace privé dédié au fil, aux tissus et aux créations sur mesure. L'accès se fait uniquement sur invitation.
+            </p>
+
+            <div class="space-y-4">
+                <button type="button" id="google-login-btn" onclick="signInWithGoogle()"
+                    class="w-full py-3.5 px-4 rounded-xl bg-white hover:bg-linen text-ink border border-sand font-medium text-sm shadow-sm hover:shadow-md transition flex items-center justify-center gap-3">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                    </svg>
+                    <span>Continuer avec Google</span>
+                </button>
+
+                <div id="auth-error" class="hidden text-xs text-red-600 bg-red-50 border border-red-100 rounded-xl p-3 text-left">
+                    Impossible de se connecter avec Google. Veuillez réessayer.
+                </div>
+            </div>
+
+            <div class="mt-6 pt-5 border-t border-sand text-center text-xs text-stone-500">
+                Connexion sécurisée exclusivement via votre compte Google.
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== APPLICATION PRINCIPALE ==================== -->
+    <div id="app-shell" class="hidden flex-1 flex flex-col">
+
+        <!-- Barre de navigation supérieure -->
+        <header class="no-print sticky top-0 z-30 bg-linen/90 backdrop-blur-md border-b border-sand">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-4">
+                <!-- Logo / Titre -->
+                <button onclick="switchTab('blog')" class="flex items-center gap-3 text-left group">
+                    <div class="site-logo-container w-10 h-10 rounded-full bg-terracotta text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition overflow-hidden shrink-0">
+                        <i data-lucide="scissors" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <div class="font-serif text-lg sm:text-xl font-semibold leading-tight text-ink">Les Fils D'ange</div>
+                        <div id="user-badge" class="text-[11px] uppercase tracking-wider text-stone-500">Espace privé</div>
+                    </div>
+                </button>
+
+                <!-- Navigation principale (Desktop & Tablette) -->
+                <nav class="hidden md:flex items-center gap-1 bg-sand/70 p-1 rounded-full">
+                    <button onclick="switchTab('blog')" id="nav-blog" class="nav-btn px-4 py-2 rounded-full text-sm font-medium transition flex items-center gap-2">
+                        <i data-lucide="layout-grid" class="w-4 h-4"></i> Journal
+                    </button>
+                    <button onclick="switchTab('book')" id="nav-book" class="nav-btn px-4 py-2 rounded-full text-sm font-medium transition flex items-center gap-2">
+                        <i data-lucide="book-open" class="w-4 h-4"></i> Éditer le Book
+                    </button>
+                    <button onclick="switchTab('add')" id="nav-add" class="admin-only hidden nav-btn px-4 py-2 rounded-full text-sm font-medium transition flex items-center gap-2">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i> Publier
+                    </button>
+                </nav>
+
+                <!-- Bouton déconnexion -->
+                <div class="flex items-center gap-2">
+                    <button onclick="openInviteModal()" class="admin-only hidden p-2.5 rounded-full bg-white border border-sand text-stone-600 hover:text-terracotta hover:border-terracotta/40 transition" title="Gérer les invitations">
+                        <i data-lucide="key-round" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="logout()" class="px-3 py-2 rounded-full bg-white border border-sand text-xs sm:text-sm text-stone-600 hover:text-ink hover:bg-sand/50 transition flex items-center gap-1.5">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Quitter</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Contenu dynamique -->
+        <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 pb-24 md:pb-12">
+
+            <!-- ===== VUE 1 : BLOG / JOURNAL DES CRÉATIONS ===== -->
+            <section id="view-blog" class="fade-in space-y-8">
+                <!-- En-tête éditorial -->
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-sand pb-6">
+                    <div>
+                        <p id="journal-subtitle" class="text-xs uppercase tracking-widest text-terracotta font-semibold mb-1.5">Carnet de couture</p>
+                        <div class="flex items-center gap-3">
+                            <h2 id="journal-title" class="font-serif text-3xl sm:text-4xl font-semibold text-ink">Dernières créations</h2>
+                            <button onclick="openInviteModal()" class="admin-only hidden text-xs px-3 py-1 rounded-full bg-sand/70 hover:bg-terracotta hover:text-white text-stone-600 transition flex items-center gap-1" title="Modifier les textes d'accueil">
+                                <i data-lucide="pencil" class="w-3 h-3"></i> Modifier
+                            </button>
+                        </div>
+                    </div>
+                    <!-- Filtres par catégorie -->
+                    <div id="category-filters" class="flex flex-wrap gap-2">
+                        <button data-cat="Toutes" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-ink text-white transition">Toutes</button>
+                        <button data-cat="Vêtements" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-sand text-stone-600 hover:border-terracotta transition">Vêtements</button>
+                        <button data-cat="Accessoires" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-sand text-stone-600 hover:border-terracotta transition">Accessoires</button>
+                        <button data-cat="Déco" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-sand text-stone-600 hover:border-terracotta transition">Déco</button>
+                        <button data-cat="Patrons" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-sand text-stone-600 hover:border-terracotta transition">Patrons</button>
+                    </div>
+                </div>
+
+                <!-- Grille des articles -->
+                <div id="posts-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+                    <!-- Généré dynamiquement par JS -->
+                </div>
+            </section>
+
+            <!-- ===== VUE 2 : PUBLIER UN CONTENU (PC & SMARTPHONE) ===== -->
+            <section id="view-add" class="hidden fade-in max-w-2xl mx-auto">
+                <div class="bg-white rounded-3xl border border-sand shadow-sm p-6 sm:p-10">
+                    <div class="mb-6">
+                        <p class="text-xs uppercase tracking-widest text-terracotta font-semibold mb-1">Nouvelle entrée</p>
+                        <h2 class="font-serif text-2xl sm:text-3xl font-semibold text-ink">Partager une création</h2>
+                        <p class="text-sm text-stone-500 mt-1">Ajoutez une photo depuis votre téléphone ou ordinateur et racontez sa confection.</p>
+                    </div>
+
+                    <form id="post-form" class="space-y-5">
+                        <!-- Upload de photo -->
+                        <div>
+                            <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-2">Photo de la création</label>
+                            <label for="post-image-input" class="flex flex-col items-center justify-center w-full h-52 rounded-2xl border-2 border-dashed border-sand bg-linen/70 hover:bg-sand/40 hover:border-terracotta/50 cursor-pointer transition overflow-hidden relative">
+                                <img id="image-preview" class="hidden absolute inset-0 w-full h-full object-cover" alt="Aperçu">
+                                <div id="upload-placeholder" class="flex flex-col items-center text-stone-500 p-4 text-center">
+                                    <i data-lucide="camera" class="w-8 h-8 mb-2 text-terracotta"></i>
+                                    <span class="text-sm font-medium text-ink">Toucher pour choisir une photo</span>
+                                    <span class="text-xs text-stone-400 mt-1">Appareil photo smartphone ou fichier PC</span>
+                                </div>
+                                <input id="post-image-input" type="file" accept="image/*" class="hidden">
+                            </label>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1.5">Titre de la pièce</label>
+                                <input type="text" id="post-title" required placeholder="Ex: Blouse en lin terracotta"
+                                    class="w-full px-4 py-2.5 rounded-xl bg-linen border border-sand focus:outline-none focus:ring-2 focus:ring-terracotta/40 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1.5">Catégorie</label>
+                                <select id="post-category" class="w-full px-4 py-2.5 rounded-xl bg-linen border border-sand focus:outline-none focus:ring-2 focus:ring-terracotta/40 text-sm">
+                                    <option value="Vêtements">Vêtements</option>
+                                    <option value="Accessoires">Accessoires</option>
+                                    <option value="Déco">Déco</option>
+                                    <option value="Patrons">Patrons</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1.5">Tissu utilisé</label>
+                                <input type="text" id="post-fabric" placeholder="Ex: Lin lavé 190g/m²"
+                                    class="w-full px-4 py-2.5 rounded-xl bg-linen border border-sand focus:outline-none focus:ring-2 focus:ring-terracotta/40 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1.5">Patron / Temps</label>
+                                <input type="text" id="post-pattern" placeholder="Ex: Patron maison • 4h"
+                                    class="w-full px-4 py-2.5 rounded-xl bg-linen border border-sand focus:outline-none focus:ring-2 focus:ring-terracotta/40 text-sm">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1.5">L'histoire / Notes techniques</label>
+                            <textarea id="post-story" rows="4" required placeholder="Racontez vos inspirations, les petites astuces de montage ou les modifications apportées..."
+                                class="w-full px-4 py-3 rounded-xl bg-linen border border-sand focus:outline-none focus:ring-2 focus:ring-terracotta/40 text-sm resize-none"></textarea>
+                        </div>
+
+                        <div class="flex items-center justify-end gap-3 pt-2">
+                            <button type="button" onclick="switchTab('blog')" class="px-5 py-2.5 rounded-xl border border-sand text-sm text-stone-600 hover:bg-sand/50 transition">
+                                Annuler
+                            </button>
+                            <button type="submit" class="px-6 py-2.5 rounded-xl bg-terracotta hover:bg-terracottaDark text-white text-sm font-medium shadow-md transition flex items-center gap-2">
+                                <i data-lucide="check" class="w-4 h-4"></i>
+                                Publier sur le blog
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- ===== VUE 3 : ÉDITER UN BOOK (IMPRESSION / PDF) ===== -->
+            <section id="view-book" class="hidden fade-in space-y-6">
+                <!-- Barre de contrôle du Book (masquée à l'impression) -->
+                <div class="no-print bg-white rounded-3xl border border-sand p-6 shadow-sm space-y-4">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <p class="text-xs uppercase tracking-widest text-terracotta font-semibold mb-1">Édition & Portfolio</p>
+                            <h2 class="font-serif text-2xl sm:text-3xl font-semibold text-ink">Composer un Book</h2>
+                            <p class="text-sm text-stone-500 mt-1">Personnalisez le titre, cochez les créations à inclure et imprimez ou enregistrez en PDF.</p>
+                        </div>
+                        <button onclick="window.print()" class="px-6 py-3 rounded-xl bg-ink hover:bg-stone-800 text-white text-sm font-medium shadow-md transition flex items-center justify-center gap-2 shrink-0">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            Imprimer / Exporter PDF
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-sand">
+                        <div>
+                            <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1">Titre du Book</label>
+                            <input type="text" id="book-title-input" value="Collection Hiver — Les Fils D'ange"
+                                class="w-full px-3.5 py-2 rounded-xl bg-linen border border-sand text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/40">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1">Sous-titre / Dédicace</label>
+                            <input type="text" id="book-subtitle-input" value="Pièces cousues main avec patience et passion"
+                                class="w-full px-3.5 py-2 rounded-xl bg-linen border border-sand text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/40">
+                        </div>
+                    </div>
+
+                    <!-- Sélection des créations -->
+                    <div class="pt-2">
+                        <p class="text-xs font-medium uppercase tracking-wider text-stone-500 mb-2">Créations incluses dans le Book :</p>
+                        <div id="book-selection-chips" class="flex flex-wrap gap-2">
+                            <!-- Généré par JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aperçu imprimable du Book -->
+                <div id="book-preview-container" class="space-y-8">
+                    <!-- Généré par JS -->
+                </div>
+            </section>
+        </main>
+
+        <!-- Navigation inférieure pour Smartphone (Mobile Bottom Bar) -->
+        <nav class="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-sand px-4 py-2 flex items-center justify-around">
+            <button onclick="switchTab('blog')" id="mob-blog" class="flex flex-col items-center gap-1 py-1 px-3 text-terracotta">
+                <i data-lucide="layout-grid" class="w-5 h-5"></i>
+                <span class="text-[11px] font-medium">Journal</span>
+            </button>
+            <button onclick="switchTab('add')" id="mob-add" class="admin-only hidden flex flex-col items-center gap-1 py-1 px-3 text-stone-500">
+                <div class="w-10 h-10 -mt-5 rounded-full bg-terracotta text-white shadow-lg flex items-center justify-center border-2 border-white">
+                    <i data-lucide="plus" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-medium">Publier</span>
+            </button>
+            <button onclick="switchTab('book')" id="mob-book" class="flex flex-col items-center gap-1 py-1 px-3 text-stone-500">
+                <i data-lucide="book-open" class="w-5 h-5"></i>
+                <span class="text-[11px] font-medium">Book</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- ==================== MODALE DÉTAIL & COMMENTAIRES ==================== -->
+    <div id="post-modal" class="no-print hidden fixed inset-0 z-50 bg-ink/50 backdrop-blur-sm flex items-center justify-center p-0 sm:p-4 overflow-y-auto">
+        <div class="bg-white w-full sm:max-w-4xl sm:rounded-3xl min-h-screen sm:min-h-0 sm:max-h-[90vh] overflow-hidden flex flex-col md:flex-row shadow-2xl fade-in relative">
+            <button onclick="closePostModal()" class="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/90 text-ink hover:bg-sand flex items-center justify-center shadow-md transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <!-- Colonne photo -->
+            <div class="md:w-1/2 bg-sand flex items-center justify-center min-h-[280px] sm:min-h-[380px]">
+                <img id="modal-image" src="" alt="" class="w-full h-full object-cover max-h-[50vh] md:max-h-[90vh]">
+            </div>
+
+            <!-- Colonne contenu & commentaires -->
+            <div class="md:w-1/2 p-6 sm:p-8 overflow-y-auto flex flex-col">
+                <div class="mb-4">
+                    <div class="flex items-center gap-2 text-xs text-stone-500 mb-2">
+                        <span id="modal-category" class="px-2.5 py-0.5 rounded-full bg-sand text-ink font-medium"></span>
+                        <span id="modal-date"></span>
+                    </div>
+                    <h3 id="modal-title" class="font-serif text-2xl sm:text-3xl font-semibold text-ink mb-3"></h3>
+                    <div class="flex flex-wrap gap-3 text-xs text-stone-600 bg-linen p-3 rounded-xl border border-sand mb-4">
+                        <span class="flex items-center gap-1.5"><i data-lucide="layers" class="w-3.5 h-3.5 text-terracotta"></i> <span id="modal-fabric"></span></span>
+                        <span class="flex items-center gap-1.5"><i data-lucide="clock" class="w-3.5 h-3.5 text-terracotta"></i> <span id="modal-pattern"></span></span>
+                    </div>
+                    <p id="modal-story" class="text-sm text-stone-700 leading-relaxed whitespace-pre-line"></p>
+                </div>
+
+                <!-- Espace Commentaires -->
+                <div class="mt-auto pt-6 border-t border-sand">
+                    <h4 class="font-serif text-lg font-semibold text-ink mb-3 flex items-center gap-2">
+                        <i data-lucide="message-circle" class="w-4 h-4 text-terracotta"></i>
+                        Commentaires (<span id="modal-comments-count">0</span>)
+                    </h4>
+
+                    <div id="modal-comments-list" class="space-y-3 mb-4 max-h-48 overflow-y-auto pr-1">
+                        <!-- Commentaires injectés ici -->
+                    </div>
+
+                    <form id="comment-form" class="flex gap-2">
+                        <input type="text" id="comment-input" required placeholder="Écrire un petit mot..."
+                            class="flex-1 px-3.5 py-2.5 rounded-xl bg-linen border border-sand text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/40">
+                        <button type="submit" class="px-4 py-2.5 rounded-xl bg-terracotta hover:bg-terracottaDark text-white text-sm font-medium transition flex items-center gap-1">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODALE GESTION DES INVITATIONS (ADMIN) ==================== -->
+    <div id="invite-modal" class="no-print hidden fixed inset-0 z-50 bg-ink/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl fade-in relative">
+            <button onclick="closeInviteModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-sand/70 text-ink flex items-center justify-center">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+            <h3 class="font-serif text-2xl font-semibold text-ink mb-1">Codes d'invitation</h3>
+            <p class="text-sm text-stone-500 mb-5">Partagez ces codes uniquement avec vos proches pour leur donner accès au blog.</p>
+
+            <div class="space-y-3 mb-5">
+                <div class="flex items-center justify-between p-3.5 rounded-xl bg-linen border border-sand">
+                    <div>
+                        <div class="text-xs text-stone-500 uppercase tracking-wider">Accès Invitée (Lecture & Commentaires)</div>
+                        <div class="font-mono font-semibold text-ink mt-0.5">COUTURE2026</div>
+                    </div>
+                    <button onclick="copyCode('COUTURE2026')" class="px-3 py-1.5 rounded-lg bg-white border border-sand text-xs font-medium hover:border-terracotta transition">
+                        Copier
+                    </button>
+                </div>
+                <div class="flex items-center justify-between p-3.5 rounded-xl bg-linen border border-sand">
+                    <div>
+                        <div class="text-xs text-stone-500 uppercase tracking-wider">Accès Créatrice (Publication & Admin)</div>
+                        <div class="font-mono font-semibold text-ink mt-0.5">ATELIERADMIN</div>
+                    </div>
+                    <button onclick="copyCode('ATELIERADMIN')" class="px-3 py-1.5 rounded-lg bg-white border border-sand text-xs font-medium hover:border-terracotta transition">
+                        Copier
+                    </button>
+                </div>
+            </div>
+
+            <!-- Personnalisation du logo -->
+            <div class="pt-4 mt-4 border-t border-sand">
+                <div class="text-xs text-stone-500 uppercase tracking-wider mb-2 font-medium">Logo du site</div>
+                <div class="flex items-center gap-3">
+                    <div class="site-logo-container w-12 h-12 rounded-full bg-sand flex items-center justify-center text-terracotta overflow-hidden shrink-0 border border-sand">
+                        <i data-lucide="scissors" class="w-5 h-5"></i>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <label for="logo-upload-input" class="cursor-pointer px-3 py-1.5 rounded-lg bg-terracotta hover:bg-terracottaDark text-white text-xs font-medium transition">
+                            Importer un logo
+                            <input id="logo-upload-input" type="file" accept="image/*" class="hidden">
+                        </label>
+                        <button type="button" onclick="resetLogo()" class="px-3 py-1.5 rounded-lg bg-linen border border-sand text-xs text-stone-600 hover:bg-sand/60 transition">
+                            Réinitialiser
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Édition des textes de la page d'accueil (Admin) -->
+            <div class="pt-4 mt-4 border-t border-sand space-y-3">
+                <div class="text-xs text-stone-500 uppercase tracking-wider font-medium">Textes de la page d'accueil</div>
+                <div>
+                    <label for="edit-welcome-text" class="block text-[11px] text-stone-500 mb-1">Présentation (écran de connexion)</label>
+                    <textarea id="edit-welcome-text" rows="2" class="w-full px-3 py-2 rounded-lg bg-linen border border-sand text-xs focus:outline-none focus:ring-2 focus:ring-terracotta/40 resize-none"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label for="edit-journal-subtitle" class="block text-[11px] text-stone-500 mb-1">Sous-titre</label>
+                        <input type="text" id="edit-journal-subtitle" class="w-full px-3 py-1.5 rounded-lg bg-linen border border-sand text-xs focus:outline-none focus:ring-2 focus:ring-terracotta/40">
+                    </div>
+                    <div>
+                        <label for="edit-journal-title" class="block text-[11px] text-stone-500 mb-1">Titre du journal</label>
+                        <input type="text" id="edit-journal-title" class="w-full px-3 py-1.5 rounded-lg bg-linen border border-sand text-xs focus:outline-none focus:ring-2 focus:ring-terracotta/40">
+                    </div>
+                </div>
+                <button type="button" onclick="saveHomeTexts()" class="w-full py-2 rounded-lg bg-ink hover:bg-stone-800 text-white text-xs font-medium transition">
+                    Enregistrer les textes
+                </button>
+            </div>
+
+            <div id="copy-toast" class="hidden text-center text-xs text-sage font-medium mt-3">Code copié dans le presse-papier !</div>
+        </div>
+    </div>
+
+    <script>
+        // --- ÉTAT DE L'APPLICATION ---
+        const INVITE_CODES = {
+            guest: 'COUTURE2026',
+            admin: 'ATELIERADMIN'
+        };
+
+        // Administrateurs autorisés par adresse e-mail
+        const ADMIN_EMAILS = [
+            'gokupsg@gmail.com',
+            'angeline.lenormand@gmail.com'
+        ];
+
+        let homeTexts = {
+            welcomeText: "Un espace privé dédié au fil, aux tissus et aux créations sur mesure. L'accès se fait uniquement sur invitation.",
+            journalSubtitle: "Carnet de couture",
+            journalTitle: "Dernières créations"
+        };
+
+        let currentUser = null; // { name, role: 'guest' | 'admin' }
+        let activeCategory = 'Toutes';
+        let activePostId = null;
+        let uploadedImageDataUrl = null;
+        let customLogoDataUrl = null;
+
+        // Données de démonstration utilisées uniquement si la base est vide au premier lancement
+        const DEFAULT_POSTS = [
+            {
+                id: 'p1',
+                title: 'Blouse en lin lavé terracotta',
+                category: 'Vêtements',
+                date: '14 déc. 2026',
+                fabric: 'Lin lavé 190g/m² terracotta',
+                pattern: 'Patron maison • 5h',
+                image: 'https://placehold.co/800x600/D9B8A6/4A332A?text=Blouse+Lin+Terracotta',
+                story: "Une blouse ample et lumineuse imaginée pour les journées douces. J'ai opté pour des coutures anglaises sur l'intérieur afin d'avoir des finitions parfaitement propres sans surjeteuse.\n\nLes petits boutons en nacre ont été chinés en brocante le week-end dernier.",
+                includeInBook: true,
+                comments: [
+                    { author: 'Claire', date: '15 déc.', text: 'La couleur te va à merveille ! Les finitions sont superbes.' },
+                    { author: 'Maman', date: '16 déc.', text: 'Bravo ma chérie, quel beau travail sur les fronces.' }
+                ]
+            },
+            {
+                id: 'p2',
+                title: 'Grand cabas matelassé fleuri',
+                category: 'Accessoires',
+                date: '08 déc. 2026',
+                fabric: 'Coton Liberty & ouate 200g',
+                pattern: 'Tuto personnel • 3h30',
+                image: 'https://placehold.co/800x600/C9D1C8/2F382E?text=Cabas+Matelasse',
+                story: "Parfait pour transporter le tricot, un livre ou les courses du marché. Le matelassage en losanges lui donne une très belle tenue et un côté douillet que j'adore.",
+                includeInBook: true,
+                comments: [
+                    { author: 'Sophie', date: '09 déc.', text: 'Est-ce que tu penses en refaire un ? Je craque complètement !' }
+                ]
+            },
+            {
+                id: 'p3',
+                title: 'Coussins brodés en double gaze',
+                category: 'Déco',
+                date: '29 nov. 2026',
+                fabric: 'Double gaze écru & fil doré',
+                pattern: 'Création libre • 2h',
+                image: 'https://placehold.co/800x600/EAE3D9/4A4238?text=Coussins+Double+Gaze',
+                story: "Un duo de coussins tout doux pour le canapé du salon. J'ai ajouté un passepoil discret ton sur ton et une fermeture portefeuille au dos pour faciliter le lavage.",
+                includeInBook: true,
+                comments: []
+            }
+        ];
+        let posts = [...DEFAULT_POSTS];
+
+        // --- INITIALISATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            applySiteLogo();
+            applyHomeTexts();
+            setupEventListeners();
+            renderPosts();
+            renderBook();
+        });
+
+        function setupEventListeners() {
+            // Filtres de catégories
+            document.querySelectorAll('.cat-pill').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    activeCategory = btn.dataset.cat;
+                    document.querySelectorAll('.cat-pill').forEach(b => {
+                        b.className = 'cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-sand text-stone-600 hover:border-terracotta transition';
+                    });
+                    btn.className = 'cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-ink text-white transition';
+                    renderPosts();
+                });
+            });
+
+            // Upload photo (Smartphone / PC)
+            document.getElementById('post-image-input').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    uploadedImageDataUrl = ev.target.result;
+                    const preview = document.getElementById('image-preview');
+                    preview.src = uploadedImageDataUrl;
+                    preview.classList.remove('hidden');
+                    document.getElementById('upload-placeholder').classList.add('hidden');
+                };
+                reader.readAsDataURL(file);
+            });
+
+            // Soumission d'une nouvelle création
+            document.getElementById('post-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const title = document.getElementById('post-title').value.trim();
+                const category = document.getElementById('post-category').value;
+                const fabric = document.getElementById('post-fabric').value.trim() || 'Non précisé';
+                const pattern = document.getElementById('post-pattern').value.trim() || 'Création personnelle';
+                const story = document.getElementById('post-story').value.trim();
+
+                const newPost = {
+                    title,
+                    category,
+                    date: new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }),
+                    fabric,
+                    pattern,
+                    image: uploadedImageDataUrl || `https://placehold.co/800x600/E6DDD0/4A3D31?text=${encodeURIComponent(title)}`,
+                    story,
+                    includeInBook: true,
+                    comments: [],
+                    createdAt: Date.now()
+                };
+
+                if (window.savePostToCloud) {
+                    await window.savePostToCloud(newPost);
+                } else {
+                    newPost.id = 'p' + Date.now();
+                    posts.unshift(newPost);
+                    renderPosts();
+                    renderBook();
+                }
+
+                // Reset du formulaire
+                e.target.reset();
+                uploadedImageDataUrl = null;
+                document.getElementById('image-preview').classList.add('hidden');
+                document.getElementById('upload-placeholder').classList.remove('hidden');
+
+                switchTab('blog');
+            });
+
+            // Ajout d'un commentaire
+            document.getElementById('comment-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (!activePostId) return;
+                const input = document.getElementById('comment-input');
+                const text = input.value.trim();
+                if (!text) return;
+
+                const post = posts.find(p => p.id === activePostId);
+                if (post) {
+                    const updatedComments = [
+                        ...(post.comments || []),
+                        {
+                            author: currentUser ? currentUser.name : 'Invitée',
+                            date: new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }),
+                            text
+                        }
+                    ];
+                    post.comments = updatedComments;
+                    input.value = '';
+                    openPostModal(activePostId);
+                    renderPosts();
+                    if (window.updatePostCommentsInCloud) {
+                        await window.updatePostCommentsInCloud(activePostId, updatedComments);
+                    }
+                }
+            });
+
+            // Mise à jour en direct du titre du Book
+            document.getElementById('book-title-input').addEventListener('input', renderBook);
+            document.getElementById('book-subtitle-input').addEventListener('input', renderBook);
+
+            // Import d'un logo personnalisé
+            document.getElementById('logo-upload-input').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = async (ev) => {
+                    customLogoDataUrl = ev.target.result;
+                    applySiteLogo();
+                    if (window.saveLogoToCloud) {
+                        await window.saveLogoToCloud(customLogoDataUrl);
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // --- GESTION DU LOGO PERSONNALISÉ ---
+        function applySiteLogo() {
+            document.querySelectorAll('.site-logo-container').forEach(el => {
+                if (customLogoDataUrl) {
+                    el.innerHTML = `<img src="${customLogoDataUrl}" alt="Logo Les Fils D'ange" class="w-full h-full object-cover">`;
+                    el.classList.remove('bg-terracotta', 'text-white', 'bg-sand', 'text-terracotta');
+                    el.classList.add('bg-white');
+                } else {
+                    el.innerHTML = `<i data-lucide="scissors" class="w-5 h-5"></i>`;
+                }
+            });
+            lucide.createIcons();
+        }
+
+        function resetLogo() {
+            customLogoDataUrl = null;
+            localStorage.removeItem('lesFilsDange_logo');
+            applySiteLogo();
+        }
+
+        // --- GESTION DES TEXTES DE LA PAGE D'ACCUEIL ---
+        function applyHomeTexts() {
+            const wEl = document.getElementById('welcome-text');
+            const subEl = document.getElementById('journal-subtitle');
+            const titleEl = document.getElementById('journal-title');
+            if (wEl) wEl.textContent = homeTexts.welcomeText;
+            if (subEl) subEl.textContent = homeTexts.journalSubtitle;
+            if (titleEl) titleEl.textContent = homeTexts.journalTitle;
+        }
+
+        async function saveHomeTexts() {
+            homeTexts = {
+                welcomeText: document.getElementById('edit-welcome-text').value.trim() || homeTexts.welcomeText,
+                journalSubtitle: document.getElementById('edit-journal-subtitle').value.trim() || homeTexts.journalSubtitle,
+                journalTitle: document.getElementById('edit-journal-title').value.trim() || homeTexts.journalTitle
+            };
+            applyHomeTexts();
+            if (window.saveHomeTextsToCloud) {
+                await window.saveHomeTextsToCloud(homeTexts);
+            }
+            const toast = document.getElementById('copy-toast');
+            toast.textContent = "Textes d'accueil enregistrés !";
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.textContent = "Code copié dans le presse-papier !";
+            }, 2200);
+        }
+
+        // --- GESTION CONNEXION & RÔLES ---
+        function enterApp() {
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('app-shell').classList.remove('hidden');
+
+            const isAdmin = currentUser.role === 'admin';
+            document.getElementById('user-badge').textContent = isAdmin
+                ? `Bonjour ${currentUser.name} • Créatrice`
+                : `Bienvenue ${currentUser.name} • Invitée`;
+
+            document.querySelectorAll('.admin-only').forEach(el => {
+                if (isAdmin) el.classList.remove('hidden');
+                else el.classList.add('hidden');
+            });
+
+            switchTab('blog');
+            lucide.createIcons();
+        }
+
+        function logout() {
+            if (window.signOutFromGoogle) {
+                window.signOutFromGoogle();
+            }
+            currentUser = null;
+            document.getElementById('app-shell').classList.add('hidden');
+            document.getElementById('auth-screen').classList.remove('hidden');
+        }
+
+        // --- NAVIGATION PAR ONGLETS ---
+        function switchTab(tab) {
+            ['blog', 'add', 'book'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const desktopBtn = document.getElementById(`nav-${t}`);
+                if (desktopBtn) {
+                    desktopBtn.classList.remove('bg-white', 'text-ink', 'shadow-sm');
+                    desktopBtn.classList.add('text-stone-600');
+                }
+                const mobBtn = document.getElementById(`mob-${t}`);
+                if (mobBtn && t !== 'add') {
+                    mobBtn.classList.remove('text-terracotta');
+                    mobBtn.classList.add('text-stone-500');
+                }
+            });
+
+            document.getElementById(`view-${tab}`).classList.remove('hidden');
+            const activeDesktop = document.getElementById(`nav-${tab}`);
+            if (activeDesktop) {
+                activeDesktop.classList.add('bg-white', 'text-ink', 'shadow-sm');
+                activeDesktop.classList.remove('text-stone-600');
+            }
+            const activeMob = document.getElementById(`mob-${tab}`);
+            if (activeMob && tab !== 'add') {
+                activeMob.classList.add('text-terracotta');
+                activeMob.classList.remove('text-stone-500');
+            }
+
+            if (tab === 'book') renderBook();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // --- RENDU DU BLOG ---
+        function renderPosts() {
+            const grid = document.getElementById('posts-grid');
+            const filtered = activeCategory === 'Toutes'
+                ? posts
+                : posts.filter(p => p.category === activeCategory);
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-12 text-stone-500 text-sm">Aucune création dans cette catégorie pour le moment.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(post => `
+                <article onclick="openPostModal('${post.id}')" class="group cursor-pointer bg-white rounded-3xl border border-sand overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition duration-300 flex flex-col">
+                    <div class="relative aspect-[4/3] bg-sand overflow-hidden">
+                        <img src="${post.image}" alt="${post.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                        <span class="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/90 backdrop-blur text-[11px] font-medium text-ink shadow-sm">
+                            ${post.category}
+                        </span>
+                    </div>
+                    <div class="p-5 flex-1 flex flex-col">
+                        <div class="text-xs text-stone-400 mb-1.5">${post.date}</div>
+                        <h3 class="font-serif text-xl font-semibold text-ink group-hover:text-terracotta transition mb-2">${post.title}</h3>
+                        <p class="text-sm text-stone-500 line-clamp-2 mb-4">${post.story}</p>
+                        <div class="mt-auto pt-3 border-t border-sand flex items-center justify-between text-xs text-stone-500">
+                            <span class="truncate max-w-[65%]">${post.fabric}</span>
+                            <span class="flex items-center gap-1 text-terracotta font-medium">
+                                <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> ${post.comments.length}
+                            </span>
+                        </div>
+                    </div>
+                </article>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        // --- MODALE ARTICLE & COMMENTAIRES ---
+        function openPostModal(id) {
+            const post = posts.find(p => p.id === id);
+            if (!post) return;
+            activePostId = id;
+
+            document.getElementById('modal-image').src = post.image;
+            document.getElementById('modal-category').textContent = post.category;
+            document.getElementById('modal-date').textContent = post.date;
+            document.getElementById('modal-title').textContent = post.title;
+            document.getElementById('modal-fabric').textContent = post.fabric;
+            document.getElementById('modal-pattern').textContent = post.pattern;
+            document.getElementById('modal-story').textContent = post.story;
+            document.getElementById('modal-comments-count').textContent = post.comments.length;
+
+            const list = document.getElementById('modal-comments-list');
+            if (post.comments.length === 0) {
+                list.innerHTML = `<p class="text-xs text-stone-400 italic">Soyez la première à laisser un petit mot sur cette création.</p>`;
+            } else {
+                list.innerHTML = post.comments.map(c => `
+                    <div class="bg-linen rounded-xl p-3 border border-sand">
+                        <div class="flex items-center justify-between text-xs mb-1">
+                            <span class="font-semibold text-ink">${c.author}</span>
+                            <span class="text-stone-400">${c.date}</span>
+                        </div>
+                        <p class="text-sm text-stone-700">${c.text}</p>
+                    </div>
+                `).join('');
+            }
+
+            document.getElementById('post-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closePostModal() {
+            document.getElementById('post-modal').classList.add('hidden');
+            activePostId = null;
+        }
+
+        async function resetLogo() {
+            customLogoDataUrl = null;
+            applySiteLogo();
+            if (window.saveLogoToCloud) {
+                await window.saveLogoToCloud(null);
+            }
+        }
+
+        function renderBook() {
+            const chips = document.getElementById('book-selection-chips');
+            chips.innerHTML = posts.map(p => `
+                <button onclick="toggleBookPost('${p.id}')" class="px-3 py-1.5 rounded-full text-xs font-medium border transition flex items-center gap-1.5 ${p.includeInBook ? 'bg-terracotta text-white border-terracotta' : 'bg-linen text-stone-500 border-sand'}">
+                    <i data-lucide="${p.includeInBook ? 'check' : 'plus'}" class="w-3 h-3"></i>
+                    ${p.title}
+                </button>
+            `).join('');
+
+            const title = document.getElementById('book-title-input').value;
+            const subtitle = document.getElementById('book-subtitle-input').value;
+            const selected = posts.filter(p => p.includeInBook);
+
+            const container = document.getElementById('book-preview-container');
+
+            // Page de couverture
+            let html = `
+                <div class="book-page bg-white rounded-3xl border border-sand shadow-sm p-10 sm:p-20 text-center flex flex-col items-center justify-center min-h-[420px]">
+                    <div class="site-logo-container w-14 h-14 rounded-full border border-terracotta/40 flex items-center justify-center text-terracotta mb-6 overflow-hidden">
+                        <i data-lucide="scissors" class="w-6 h-6"></i>
+                    </div>
+                    <p class="text-xs uppercase tracking-[0.25em] text-stone-400 mb-4">Lookbook & Carnet d'atelier</p>
+                    <h1 class="font-serif text-4xl sm:text-5xl font-semibold text-ink mb-4 max-w-xl leading-tight">${title}</h1>
+                    <p class="font-serif italic text-lg text-stone-500 max-w-md">${subtitle}</p>
+                    <div class="w-16 h-px bg-terracotta/40 my-8"></div>
+                    <p class="text-xs uppercase tracking-widest text-stone-400">${selected.length} création${selected.length > 1 ? 's' : ''} présentée${selected.length > 1 ? 's' : ''}</p>
+                </div>
+            `;
+
+            // Pages intérieures
+            selected.forEach((post, idx) => {
+                html += `
+                    <div class="book-page bg-white rounded-3xl border border-sand shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-2 min-h-[460px]">
+                        <div class="bg-sand">
+                            <img src="${post.image}" alt="${post.title}" class="w-full h-full object-cover min-h-[300px]">
+                        </div>
+                        <div class="p-8 sm:p-12 flex flex-col justify-center">
+                            <div class="text-xs uppercase tracking-widest text-terracotta font-semibold mb-2">Planche 0${idx + 1} — ${post.category}</div>
+                            <h2 class="font-serif text-3xl font-semibold text-ink mb-4">${post.title}</h2>
+                            <div class="space-y-1.5 text-xs text-stone-500 border-y border-sand py-3 mb-5">
+                                <p><strong class="text-ink">Tissu :</strong> ${post.fabric}</p>
+                                <p><strong class="text-ink">Patron & Temps :</strong> ${post.pattern}</p>
+                                <p><strong class="text-ink">Date :</strong> ${post.date}</p>
+                            </div>
+                            <p class="text-sm text-stone-600 leading-relaxed whitespace-pre-line">${post.story}</p>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        // --- GÉNÉRATEUR DE BOOK ---
+        async function toggleBookPost(id) {
+            const post = posts.find(p => p.id === id);
+            if (post) {
+                post.includeInBook = !post.includeInBook;
+                renderBook();
+                if (window.updatePostBookFlagInCloud) {
+                    await window.updatePostBookFlagInCloud(id, post.includeInBook);
+                }
+            }
+        }
+
+        // --- MODALE INVITATIONS ---
+        function openInviteModal() {
+            document.getElementById('edit-welcome-text').value = homeTexts.welcomeText;
+            document.getElementById('edit-journal-subtitle').value = homeTexts.journalSubtitle;
+            document.getElementById('edit-journal-title').value = homeTexts.journalTitle;
+            document.getElementById('invite-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+        function closeInviteModal() {
+            document.getElementById('invite-modal').classList.add('hidden');
+        }
+        function copyCode(text) {
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+
+            const toast = document.getElementById('copy-toast');
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 2000);
+        }
+    </script>
+
+    <!-- ==================== CONNEXION FIREBASE (FIRESTORE & AUTH) ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, updateDoc, addDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'les-fils-dange';
+        const firebaseConfig = typeof __firebase_config !== 'undefined'
+            ? JSON.parse(__firebase_config)
+            : {
+                // Remplacez ces valeurs par celles de votre projet Firebase pour un hébergement externe (ex: GitHub Pages)
+                apiKey: "VOTRE_API_KEY",
+                authDomain: "VOTRE_PROJET.firebaseapp.com",
+                projectId: "VOTRE_PROJET",
+                storageBucket: "VOTRE_PROJET.appspot.com",
+                messagingSenderId: "000000000000",
+                appId: "1:000000000000:web:000000000000"
+            };
+
+        if (firebaseConfig.apiKey && firebaseConfig.apiKey !== "VOTRE_API_KEY") {
+            const app = initializeApp(firebaseConfig);
+            const auth = getAuth(app);
+            const db = getFirestore(app);
+            const googleProvider = new GoogleAuthProvider();
+            let currentAuthUser = null;
+
+            function handleAuthenticatedUser(user) {
+                if (!user) return;
+                currentAuthUser = user;
+                const email = (user.email || '').toLowerCase();
+                const isAdmin = ADMIN_EMAILS.includes(email);
+                currentUser = {
+                    name: user.displayName || user.email || 'Invitée',
+                    email: user.email || '',
+                    role: isAdmin ? 'admin' : 'guest'
+                };
+                document.getElementById('auth-error').classList.add('hidden');
+                enterApp();
+                listenToData();
+            }
+
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    handleAuthenticatedUser(user);
+                } else {
+                    currentAuthUser = null;
+                    currentUser = null;
+                    document.getElementById('app-shell').classList.add('hidden');
+                    document.getElementById('auth-screen').classList.remove('hidden');
+                }
+            });
+
+            window.signInWithGoogle = async () => {
+                const err = document.getElementById('auth-error');
+                try {
+                    const result = await signInWithPopup(auth, googleProvider);
+                    handleAuthenticatedUser(result.user);
+                } catch (error) {
+                    console.error("Erreur de connexion Google :", error);
+                    err.textContent = "Impossible de se connecter avec Google. Vérifiez que les fenêtres pop-up sont autorisées.";
+                    err.classList.remove('hidden');
+                }
+            };
+
+            window.signOutFromGoogle = async () => {
+                try {
+                    await signOut(auth);
+                } catch (error) {
+                    console.error("Erreur de déconnexion :", error);
+                }
+            };
+
+            function listenToData() {
+                if (!currentAuthUser) return;
+
+                // Écoute des créations en temps réel
+                const postsCol = collection(db, 'artifacts', appId, 'public', 'data', 'posts');
+                onSnapshot(postsCol, (snapshot) => {
+                    if (!snapshot.empty) {
+                        const fetched = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                        fetched.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                        posts = fetched;
+                        renderPosts();
+                        renderBook();
+                        if (activePostId) {
+                            const updated = posts.find(p => p.id === activePostId);
+                            if (updated && !document.getElementById('post-modal').classList.contains('hidden')) {
+                                openPostModal(activePostId);
+                            }
+                        }
+                    }
+                }, (error) => {
+                    console.error("Erreur de lecture des créations :", error);
+                });
+
+                // Écoute du logo personnalisé et des textes d'accueil
+                const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
+                onSnapshot(settingsDoc, (snap) => {
+                    if (snap.exists()) {
+                        const data = snap.data();
+                        if (data.logo !== undefined) {
+                            customLogoDataUrl = data.logo || null;
+                            applySiteLogo();
+                        }
+                        if (data.homeTexts) {
+                            homeTexts = { ...homeTexts, ...data.homeTexts };
+                            applyHomeTexts();
+                        }
+                    }
+                }, (error) => {
+                    console.error("Erreur de lecture des paramètres :", error);
+                });
+            }
+
+            // Fonctions exposées à l'interface
+            window.savePostToCloud = async (newPost) => {
+                if (!currentAuthUser) return;
+                try {
+                    const postsCol = collection(db, 'artifacts', appId, 'public', 'data', 'posts');
+                    await addDoc(postsCol, newPost);
+                } catch (err) {
+                    console.error("Erreur lors de l'enregistrement de la création :", err);
+                }
+            };
+
+            window.updatePostCommentsInCloud = async (postId, comments) => {
+                if (!currentAuthUser) return;
+                try {
+                    const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
+                    await updateDoc(postRef, { comments });
+                } catch (err) {
+                    console.error("Erreur lors de l'ajout du commentaire :", err);
+                }
+            };
+
+            window.updatePostBookFlagInCloud = async (postId, includeInBook) => {
+                if (!currentAuthUser) return;
+                try {
+                    const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
+                    await updateDoc(postRef, { includeInBook });
+                } catch (err) {
+                    console.error("Erreur lors de la mise à jour du Book :", err);
+                }
+            };
+
+            window.saveLogoToCloud = async (logoDataUrl) => {
+                if (!currentAuthUser) return;
+                try {
+                    const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
+                    await setDoc(settingsDoc, { logo: logoDataUrl || '' }, { merge: true });
+                } catch (err) {
+                    console.error("Erreur lors de la sauvegarde du logo :", err);
+                }
+            };
+
+            window.saveHomeTextsToCloud = async (texts) => {
+                if (!currentAuthUser) return;
+                try {
+                    const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
+                    await setDoc(settingsDoc, { homeTexts: texts }, { merge: true });
+                } catch (err) {
+                    console.error("Erreur lors de la sauvegarde des textes d'accueil :", err);
+                }
+            };
+        } else {
+            window.signInWithGoogle = () => {
+                const err = document.getElementById('auth-error');
+                err.textContent = "Firebase n'est pas encore configuré : renseignez votre firebaseConfig pour activer la connexion Google.";
+                err.classList.remove('hidden');
+            };
+        }
+    </script>
+</body>
+</html>
