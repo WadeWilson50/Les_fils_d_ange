@@ -174,6 +174,19 @@
                     </div>
                 </div>
 
+                <!-- Barre de tri (Date / Personnalisé) pour les Administrateurs -->
+                <div class="admin-only hidden flex flex-wrap items-center justify-between gap-3 bg-white/80 rounded-2xl border border-sand px-4 py-3 text-xs">
+                    <div class="flex items-center gap-2 text-stone-600">
+                        <i data-lucide="arrow-up-down" class="w-4 h-4 text-terracotta"></i>
+                        <span class="font-medium">Ordre d'affichage :</span>
+                        <select id="sort-mode-select" onchange="changeSortMode(this.value)" class="px-2.5 py-1.5 rounded-lg bg-linen border border-sand text-ink font-medium focus:outline-none focus:ring-2 focus:ring-terracotta/40">
+                            <option value="date">Par date (plus récent en premier)</option>
+                            <option value="custom">Ordre personnalisé (manuel)</option>
+                        </select>
+                    </div>
+                    <p id="sort-mode-hint" class="text-stone-400 italic">Passez en « Ordre personnalisé » pour déplacer les articles et mettre une pièce en avant.</p>
+                </div>
+
                 <!-- Grille des articles -->
                 <div id="posts-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
                     <!-- Généré dynamiquement par JS -->
@@ -233,6 +246,12 @@
                                 <input type="text" id="post-pattern" placeholder="Ex: Mondial Tissus, Mercerie du coin..."
                                     class="w-full px-4 py-2.5 rounded-xl bg-linen border border-sand focus:outline-none focus:ring-2 focus:ring-terracotta/40 text-sm">
                             </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1.5">Date de création</label>
+                            <input type="date" id="post-date-input"
+                                class="w-full sm:w-1/2 px-4 py-2.5 rounded-xl bg-linen border border-sand focus:outline-none focus:ring-2 focus:ring-terracotta/40 text-sm">
                         </div>
 
                         <div>
@@ -494,6 +513,7 @@
         let currentUser = null; // { name, role: 'guest' | 'admin' }
         let activeCategory = 'Toutes';
         let activePostId = null;
+        let sortMode = 'date'; // 'date' | 'custom'
         let uploadedImages = [];
         let modalCurrentImages = [];
         let modalCurrentImageIndex = 0;
@@ -506,6 +526,8 @@
                 title: 'Blouse en lin lavé terracotta',
                 category: 'Vêtements',
                 date: '14 déc. 2026',
+                dateISO: '2026-12-14',
+                orderIndex: 0,
                 fabric: 'Lin lavé 190g/m² terracotta',
                 pattern: 'Patron maison • 5h',
                 image: 'https://placehold.co/800x600/D9B8A6/4A332A?text=Blouse+Lin+Terracotta',
@@ -521,6 +543,8 @@
                 title: 'Grand cabas matelassé fleuri',
                 category: 'Accessoires',
                 date: '08 déc. 2026',
+                dateISO: '2026-12-08',
+                orderIndex: 1,
                 fabric: 'Coton Liberty & ouate 200g',
                 pattern: 'Tuto personnel • 3h30',
                 image: 'https://placehold.co/800x600/C9D1C8/2F382E?text=Cabas+Matelasse',
@@ -535,6 +559,8 @@
                 title: 'Coussins brodés en double gaze',
                 category: 'Déco',
                 date: '29 nov. 2026',
+                dateISO: '2026-11-29',
+                orderIndex: 2,
                 fabric: 'Double gaze écru & fil doré',
                 pattern: 'Création libre • 2h',
                 image: 'https://placehold.co/800x600/EAE3D9/4A4238?text=Coussins+Double+Gaze',
@@ -545,9 +571,77 @@
         ];
         let posts = [...DEFAULT_POSTS];
 
+        // --- UTILITAIRES DE DATE ET DE TRI ---
+        function formatDateFR(isoStr) {
+            if (!isoStr) return new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+            const d = new Date(isoStr + 'T12:00:00');
+            if (isNaN(d.getTime())) return isoStr;
+            return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        function getTodayISO() {
+            const d = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        }
+
+        function getSortedPosts() {
+            const arr = [...posts];
+            if (sortMode === 'custom') {
+                arr.sort((a, b) => (a.orderIndex ?? 999999) - (b.orderIndex ?? 999999));
+            } else {
+                arr.sort((a, b) => {
+                    const ta = a.dateISO ? new Date(a.dateISO + 'T12:00:00').getTime() : (a.createdAt || 0);
+                    const tb = b.dateISO ? new Date(b.dateISO + 'T12:00:00').getTime() : (b.createdAt || 0);
+                    return tb - ta;
+                });
+            }
+            return arr;
+        }
+
+        async function changeSortMode(mode) {
+            sortMode = mode;
+            const hint = document.getElementById('sort-mode-hint');
+            if (hint) {
+                hint.textContent = mode === 'custom'
+                    ? "Utilisez les flèches sur chaque carte pour réorganiser les créations."
+                    : "Passez en « Ordre personnalisé » pour déplacer les articles et mettre une pièce en avant.";
+            }
+            renderPosts();
+            renderBook();
+            if (window.saveSortModeToCloud) {
+                await window.saveSortModeToCloud(mode);
+            }
+        }
+
+        async function movePost(id, delta, event) {
+            if (event) event.stopPropagation();
+            const sorted = getSortedPosts();
+            const idx = sorted.findIndex(p => p.id === id);
+            const targetIdx = idx + delta;
+            if (idx === -1 || targetIdx < 0 || targetIdx >= sorted.length) return;
+
+            const temp = sorted[idx];
+            sorted[idx] = sorted[targetIdx];
+            sorted[targetIdx] = temp;
+
+            sorted.forEach((p, i) => {
+                p.orderIndex = i;
+            });
+
+            renderPosts();
+            renderBook();
+
+            if (window.savePostsOrderToCloud) {
+                await window.savePostsOrderToCloud(sorted.map(p => ({ id: p.id, orderIndex: p.orderIndex })));
+            }
+        }
+
         // --- INITIALISATION ---
         document.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
+            const dateInput = document.getElementById('post-date-input');
+            if (dateInput && !dateInput.value) dateInput.value = getTodayISO();
             applySiteLogo();
             applyHomeTexts();
             setupEventListeners();
@@ -576,6 +670,8 @@
                 const fabric = document.getElementById('post-fabric').value.trim() || 'Non précisé';
                 const pattern = document.getElementById('post-pattern').value.trim() || 'Non précisé';
                 const story = document.getElementById('post-story').value.trim();
+                const dateISO = document.getElementById('post-date-input').value || getTodayISO();
+                const formattedDate = formatDateFR(dateISO);
 
                 if (editingId) {
                     const existing = posts.find(p => p.id === editingId);
@@ -586,6 +682,8 @@
                         const updatedFields = {
                             title,
                             category,
+                            date: formattedDate,
+                            dateISO,
                             fabric,
                             pattern,
                             story,
@@ -605,7 +703,9 @@
                     const newPost = {
                         title,
                         category,
-                        date: new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }),
+                        date: formattedDate,
+                        dateISO,
+                        orderIndex: -1,
                         fabric,
                         pattern,
                         image: finalImages[0],
@@ -613,7 +713,7 @@
                         story,
                         includeInBook: true,
                         comments: [],
-                        createdAt: Date.now()
+                        createdAt: new Date(dateISO + 'T12:00:00').getTime()
                     };
 
                     if (window.savePostToCloud) {
@@ -814,22 +914,35 @@
         // --- RENDU DU BLOG ---
         function renderPosts() {
             const grid = document.getElementById('posts-grid');
+            const sorted = getSortedPosts();
             const filtered = activeCategory === 'Toutes'
-                ? posts
-                : posts.filter(p => p.category === activeCategory);
+                ? sorted
+                : sorted.filter(p => p.category === activeCategory);
 
             if (filtered.length === 0) {
                 grid.innerHTML = `<div class="col-span-full text-center py-12 text-stone-500 text-sm">Aucune création dans cette catégorie pour le moment.</div>`;
                 return;
             }
 
-            grid.innerHTML = filtered.map(post => `
+            const canReorder = currentUser && currentUser.role === 'admin' && sortMode === 'custom' && activeCategory === 'Toutes';
+
+            grid.innerHTML = filtered.map((post, idx) => `
                 <article onclick="openPostModal('${post.id}')" class="group cursor-pointer bg-white rounded-3xl border border-sand overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition duration-300 flex flex-col">
                     <div class="relative aspect-[4/3] bg-sand overflow-hidden">
                         <img src="${post.image}" alt="${post.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
                         <span class="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/90 backdrop-blur text-[11px] font-medium text-ink shadow-sm">
                             ${post.category}
                         </span>
+                        ${canReorder ? `
+                        <div class="absolute top-3 right-3 flex items-center gap-1" onclick="event.stopPropagation()">
+                            <button type="button" onclick="movePost('${post.id}', -1, event)" ${idx === 0 ? 'disabled' : ''} class="w-8 h-8 rounded-full bg-white/95 hover:bg-terracotta hover:text-white disabled:opacity-40 text-ink shadow flex items-center justify-center transition" title="Déplacer avant">
+                                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" onclick="movePost('${post.id}', 1, event)" ${idx === filtered.length - 1 ? 'disabled' : ''} class="w-8 h-8 rounded-full bg-white/95 hover:bg-terracotta hover:text-white disabled:opacity-40 text-ink shadow flex items-center justify-center transition" title="Déplacer après">
+                                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        ` : ''}
                     </div>
                     <div class="p-5 flex-1 flex flex-col">
                         <div class="text-xs text-stone-400 mb-1.5">${post.date}</div>
@@ -974,6 +1087,8 @@
         function resetPostForm() {
             const form = document.getElementById('post-form');
             if (form) form.reset();
+            const dateInput = document.getElementById('post-date-input');
+            if (dateInput) dateInput.value = getTodayISO();
             document.getElementById('editing-post-id').value = '';
             document.getElementById('form-eyebrow').textContent = 'Nouvelle entrée';
             document.getElementById('form-heading').textContent = 'Partager une création';
@@ -998,6 +1113,7 @@
             document.getElementById('post-fabric').value = post.fabric || '';
             document.getElementById('post-pattern').value = post.pattern || '';
             document.getElementById('post-story').value = post.story || '';
+            document.getElementById('post-date-input').value = post.dateISO || getTodayISO();
 
             uploadedImages = (post.images && post.images.length > 0) ? [...post.images] : (post.image ? [post.image] : []);
             renderImagesPreview();
@@ -1020,8 +1136,9 @@
         }
 
         function renderBook() {
+            const sortedPosts = getSortedPosts();
             const chips = document.getElementById('book-selection-chips');
-            chips.innerHTML = posts.map(p => `
+            chips.innerHTML = sortedPosts.map(p => `
                 <button onclick="toggleBookPost('${p.id}')" class="px-3 py-1.5 rounded-full text-xs font-medium border transition flex items-center gap-1.5 ${p.includeInBook ? 'bg-terracotta text-white border-terracotta' : 'bg-linen text-stone-500 border-sand'}">
                     <i data-lucide="${p.includeInBook ? 'check' : 'plus'}" class="w-3 h-3"></i>
                     ${p.title}
@@ -1030,8 +1147,7 @@
 
             const title = document.getElementById('book-title-input').value;
             const subtitle = document.getElementById('book-subtitle-input').value;
-            const selected = posts.filter(p => p.includeInBook);
-
+            const selected = sortedPosts.filter(p => p.includeInBook);
             const container = document.getElementById('book-preview-container');
             if (!container) return;
 
@@ -1296,6 +1412,13 @@
                             allowedGuestEmails = data.allowedEmails;
                             renderAuthorizedEmails();
                         }
+                        if (data.sortMode) {
+                            sortMode = data.sortMode;
+                            const sel = document.getElementById('sort-mode-select');
+                            if (sel) sel.value = sortMode;
+                            renderPosts();
+                            renderBook();
+                        }
                     }
                 }, (error) => {
                     console.error("Erreur de lecture des paramètres :", error);
@@ -1370,6 +1493,28 @@
                     await setDoc(settingsDoc, { allowedEmails: emails }, { merge: true });
                 } catch (err) {
                     console.error("Erreur lors de la sauvegarde des comptes autorisés :", err);
+                }
+            };
+
+            window.saveSortModeToCloud = async (mode) => {
+                if (!currentAuthUser) return;
+                try {
+                    const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
+                    await setDoc(settingsDoc, { sortMode: mode }, { merge: true });
+                } catch (err) {
+                    console.error("Erreur lors de la sauvegarde du mode de tri :", err);
+                }
+            };
+
+            window.savePostsOrderToCloud = async (orders) => {
+                if (!currentAuthUser) return;
+                try {
+                    await Promise.all(orders.map(({ id, orderIndex }) => {
+                        const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', id);
+                        return updateDoc(postRef, { orderIndex });
+                    }));
+                } catch (err) {
+                    console.error("Erreur lors de la sauvegarde de l'ordre des articles :", err);
                 }
             };
         } else {
