@@ -135,6 +135,13 @@
 
                 <!-- Bouton déconnexion -->
                 <div class="flex items-center gap-2">
+                    <a id="nav-instagram-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden p-2.5 rounded-full bg-white border border-sand text-[#E1306C] hover:border-[#E1306C]/50 hover:bg-[#E1306C]/5 transition flex items-center justify-center" title="Suivre sur Instagram">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                        </svg>
+                    </a>
                     <button type="button" id="toggle-guest-view-btn" onclick="toggleGuestPreview()" class="admin-only hidden px-3 py-2 rounded-full bg-white border border-sand text-xs text-stone-600 hover:text-terracotta hover:border-terracotta/40 transition flex items-center gap-1.5" title="Voir le site comme une invitée">
                         <i data-lucide="eye" class="w-4 h-4"></i>
                         <span class="hidden sm:inline">Vue invitée</span>
@@ -479,6 +486,10 @@
                         <input type="text" id="edit-journal-title" class="w-full px-3 py-1.5 rounded-lg bg-linen border border-sand text-xs focus:outline-none focus:ring-2 focus:ring-terracotta/40">
                     </div>
                 </div>
+                <div>
+                    <label for="edit-instagram-url" class="block text-[11px] text-stone-500 mb-1">Lien Instagram (optionnel)</label>
+                    <input type="url" id="edit-instagram-url" placeholder="https://www.instagram.com/votre_compte/" class="w-full px-3 py-1.5 rounded-lg bg-linen border border-sand text-xs focus:outline-none focus:ring-2 focus:ring-terracotta/40">
+                </div>
                 <button type="button" onclick="saveHomeTexts()" class="w-full py-2 rounded-lg bg-ink hover:bg-stone-800 text-white text-xs font-medium transition">
                     Enregistrer les textes
                 </button>
@@ -521,7 +532,8 @@
         let homeTexts = {
             welcomeText: "Un espace privé dédié au fil, aux tissus et aux créations sur mesure. L'accès se fait uniquement sur invitation.",
             journalSubtitle: "Carnet de couture",
-            journalTitle: "Dernières créations"
+            journalTitle: "Dernières créations",
+            instagramUrl: ""
         };
 
         let currentUser = null; // { name, role: 'guest' | 'admin' }
@@ -937,45 +949,17 @@
             const wEl = document.getElementById('welcome-text');
             const subEl = document.getElementById('journal-subtitle');
             const titleEl = document.getElementById('journal-title');
+            const instaEl = document.getElementById('nav-instagram-link');
             if (wEl) wEl.textContent = homeTexts.welcomeText;
             if (subEl) subEl.textContent = homeTexts.journalSubtitle;
             if (titleEl) titleEl.textContent = homeTexts.journalTitle;
-        }
-
-        function withTimeout(promise, ms = 6000) {
-            return Promise.race([
-                promise,
-                new Promise((_, reject) =>
-                    setTimeout(() => reject(new Error("Firebase ne répond pas (délai dépassé). Vérifiez que Firestore Database est bien créée dans votre console Firebase.")), ms)
-                )
-            ]);
-        }
-
-        async function saveHomeTexts() {
-            const btn = document.querySelector('#invite-modal button[onclick="saveHomeTexts()"]');
-            const originalText = btn ? btn.textContent : 'Enregistrer les textes';
-            try {
-                if (btn) {
-                    btn.disabled = true;
-                    btn.textContent = 'Enregistrement...';
-                }
-                homeTexts = {
-                    welcomeText: document.getElementById('edit-welcome-text').value.trim() || homeTexts.welcomeText,
-                    journalSubtitle: document.getElementById('edit-journal-subtitle').value.trim() || homeTexts.journalSubtitle,
-                    journalTitle: document.getElementById('edit-journal-title').value.trim() || homeTexts.journalTitle
-                };
-                applyHomeTexts();
-                if (window.saveHomeTextsToCloud) {
-                    await withTimeout(window.saveHomeTextsToCloud(homeTexts), 6000);
-                }
-                showSettingsToast("Textes d'accueil enregistrés !", false);
-            } catch (err) {
-                console.error("Erreur lors de la sauvegarde des textes d'accueil :", err);
-                showSettingsToast("Erreur : " + (err && err.message ? err.message : "impossible d'enregistrer."), true);
-            } finally {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.textContent = originalText;
+            if (instaEl) {
+                const url = (homeTexts.instagramUrl || '').trim();
+                if (url) {
+                    instaEl.href = url.startsWith('http') ? url : `https://${url}`;
+                    instaEl.classList.remove('hidden');
+                } else {
+                    instaEl.classList.add('hidden');
                 }
             }
         }
@@ -1476,6 +1460,8 @@
             document.getElementById('edit-welcome-text').value = homeTexts.welcomeText;
             document.getElementById('edit-journal-subtitle').value = homeTexts.journalSubtitle;
             document.getElementById('edit-journal-title').value = homeTexts.journalTitle;
+            const instaInput = document.getElementById('edit-instagram-url');
+            if (instaInput) instaInput.value = homeTexts.instagramUrl || '';
             renderAuthorizedEmails();
             document.getElementById('invite-modal').classList.remove('hidden');
             lucide.createIcons();
