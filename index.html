@@ -1614,5 +1614,209 @@
             }, 150);
         }
     </script>
+
+    <!-- ==================== FIREBASE (AUTH GOOGLE & FIRESTORE) ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, addDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDpJ1LM_FffhLvmLHqS0TGgyjbmV5Kg_Ws",
+            authDomain: "les-fils-dange.firebaseapp.com",
+            projectId: "les-fils-dange",
+            storageBucket: "les-fils-dange.firebasestorage.app",
+            messagingSenderId: "340413200296",
+            appId: "1:340413200296:web:ebb21b4acaf4b393eecf9d"
+        };
+
+        const appId = 'les-fils-dange';
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const provider = new GoogleAuthProvider();
+
+        const settingsDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
+        const postsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'posts');
+
+        let unsubscribePosts = null;
+        let unsubscribeSettings = null;
+
+        function applySettingsData(data) {
+            if (!data) return;
+            if (data.logo !== undefined) {
+                customLogoDataUrl = data.logo || null;
+                applySiteLogo();
+            }
+            if (data.homeTexts) {
+                homeTexts = { ...homeTexts, ...data.homeTexts };
+                applyHomeTexts();
+            }
+            if (Array.isArray(data.allowedGuestEmails)) {
+                allowedGuestEmails = data.allowedGuestEmails;
+                renderAuthorizedEmails();
+            }
+            if (data.sortMode) {
+                sortMode = data.sortMode;
+                const select = document.getElementById('sort-mode-select');
+                if (select) select.value = sortMode;
+            }
+        }
+
+        // Charge immédiatement le logo et le texte d'accueil sur l'écran de connexion
+        async function loadPublicSettings() {
+            try {
+                const snap = await getDoc(settingsDocRef);
+                if (snap.exists()) {
+                    applySettingsData(snap.data());
+                }
+            } catch (err) {
+                console.warn("Lecture publique des paramètres ignorée (vérifiez les règles Firestore) :", err);
+            }
+        }
+        loadPublicSettings();
+
+        function startCloudListeners() {
+            if (!unsubscribeSettings) {
+                unsubscribeSettings = onSnapshot(settingsDocRef, (snap) => {
+                    if (snap.exists()) {
+                        applySettingsData(snap.data());
+                    }
+                }, (err) => {
+                    console.error("Erreur écoute paramètres :", err);
+                });
+            }
+
+            if (!unsubscribePosts) {
+                unsubscribePosts = onSnapshot(postsColRef, (snapshot) => {
+                    if (!snapshot.empty) {
+                        posts = snapshot.docs.map(d => ({
+                            id: d.id,
+                            ...d.data(),
+                            comments: Array.isArray(d.data().comments) ? d.data().comments : []
+                        }));
+                    } else {
+                        posts = [...DEFAULT_POSTS];
+                    }
+                    renderPosts();
+                    renderBook();
+                }, (err) => {
+                    console.error("Erreur écoute articles :", err);
+                });
+            }
+        }
+
+        window.signInWithGoogle = async () => {
+            const errEl = document.getElementById('auth-error');
+            if (errEl) errEl.classList.add('hidden');
+            try {
+                await signInWithPopup(auth, provider);
+            } catch (err) {
+                console.error("Erreur connexion Google :", err);
+                if (errEl) {
+                    errEl.textContent = "Connexion impossible : " + (err.message || "veuillez réessayer.");
+                    errEl.classList.remove('hidden');
+                }
+            }
+        };
+
+        window.signOutFromGoogle = async () => {
+            if (unsubscribePosts) { unsubscribePosts(); unsubscribePosts = null; }
+            if (unsubscribeSettings) { unsubscribeSettings(); unsubscribeSettings = null; }
+            await signOut(auth);
+        };
+
+        onAuthStateChanged(auth, async (user) => {
+            const errEl = document.getElementById('auth-error');
+            if (!user) return;
+
+            const email = (user.email || '').toLowerCase();
+            let isAdmin = ADMIN_EMAILS.map(e => e.toLowerCase()).includes(email);
+            let isGuest = allowedGuestEmails.map(e => e.toLowerCase()).includes(email);
+
+            if (!isAdmin && !isGuest) {
+                try {
+                    const snap = await getDoc(settingsDocRef);
+                    if (snap.exists()) {
+                        applySettingsData(snap.data());
+                        isGuest = allowedGuestEmails.map(e => e.toLowerCase()).includes(email);
+                    }
+                } catch (err) {
+                    console.error("Erreur vérification accès :", err);
+                }
+            }
+
+            if (!isAdmin && !isGuest) {
+                if (errEl) {
+                    errEl.textContent = `L'adresse ${email} n'est pas encore autorisée sur ce blog privé.`;
+                    errEl.classList.remove('hidden');
+                }
+                await signOut(auth);
+                return;
+            }
+
+            currentUser = {
+                name: user.displayName || email.split('@')[0],
+                email,
+                role: isAdmin ? 'admin' : 'guest'
+            };
+
+            startCloudListeners();
+            enterApp();
+        });
+
+        // --- FONCTIONS D'ÉCRITURE FIRESTORE ---
+        window.savePostToCloud = async (post) => {
+            if (!auth.currentUser) throw new Error("Vous devez être connecté.");
+            await addDoc(postsColRef, post);
+        };
+
+        window.updatePostInCloud = async (postId, updatedFields) => {
+            if (!auth.currentUser) throw new Error("Vous devez être connecté.");
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId), updatedFields, { merge: true });
+        };
+
+        window.deletePostFromCloud = async (postId) => {
+            if (!auth.currentUser) return;
+            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId));
+        };
+
+        window.updatePostCommentsInCloud = async (postId, comments) => {
+            if (!auth.currentUser) return;
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId), { comments }, { merge: true });
+        };
+
+        window.saveLogoToCloud = async (logoDataUrl) => {
+            if (!auth.currentUser) throw new Error("Vous devez être connecté.");
+            await setDoc(settingsDocRef, { logo: logoDataUrl || '' }, { merge: true });
+        };
+
+        window.saveHomeTextsToCloud = async (texts) => {
+            if (!auth.currentUser) throw new Error("Vous devez être connecté.");
+            await setDoc(settingsDocRef, { homeTexts: texts }, { merge: true });
+        };
+
+        window.saveAllowedEmailsToCloud = async (emails) => {
+            if (!auth.currentUser) throw new Error("Vous devez être connecté.");
+            await setDoc(settingsDocRef, { allowedGuestEmails: emails }, { merge: true });
+        };
+
+        window.saveSortModeToCloud = async (mode) => {
+            if (!auth.currentUser) return;
+            await setDoc(settingsDocRef, { sortMode: mode }, { merge: true });
+        };
+
+        window.savePostsOrderToCloud = async (items) => {
+            if (!auth.currentUser) return;
+            await Promise.all(items.map(({ id, orderIndex }) =>
+                setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posts', id), { orderIndex }, { merge: true })
+            ));
+        };
+
+        window.updatePostBookFlagInCloud = async (postId, includeInBook) => {
+            if (!auth.currentUser) return;
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId), { includeInBook }, { merge: true });
+        };
+    </script>
 </body>
 </html>
