@@ -187,7 +187,7 @@
                         <button data-cat="Vêtements" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-sand text-stone-600 hover:border-terracotta transition">Vêtements</button>
                         <button data-cat="Accessoires" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-sand text-stone-600 hover:border-terracotta transition">Accessoires</button>
                         <button data-cat="Déco" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-sand text-stone-600 hover:border-terracotta transition">Déco</button>
-                        <button data-cat="Patrons" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-sand text-stone-600 hover:border-terracotta transition">Patrons</button>
+                        <button data-cat="Sacs" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-sand text-stone-600 hover:border-terracotta transition">Sacs</button>
                     </div>
                 </div>
 
@@ -247,27 +247,15 @@
                                     <option value="Vêtements">Vêtements</option>
                                     <option value="Accessoires">Accessoires</option>
                                     <option value="Déco">Déco</option>
-                                    <option value="Patrons">Patrons</option>
+                                    <option value="Sacs">Sacs</option>
                                 </select>
                             </div>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1.5">Tissu utilisé</label>
-                                <input type="text" id="post-fabric" placeholder="Ex: Lin lavé 190g/m²"
-                                    class="w-full px-4 py-2.5 rounded-xl bg-linen border border-sand focus:outline-none focus:ring-2 focus:ring-terracotta/40 text-sm">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1.5">Fournisseurs</label>
-                                <input type="text" id="post-pattern" placeholder="Ex: Mondial Tissus, Mercerie du coin..."
-                                    class="w-full px-4 py-2.5 rounded-xl bg-linen border border-sand focus:outline-none focus:ring-2 focus:ring-terracotta/40 text-sm">
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1.5">Date de création</label>
-                            <input type="date" id="post-date-input"
+                            <label class="block text-xs font-medium uppercase tracking-wider text-stone-500 mb-1.5">Date de création (Mois / Année)</label>
+                            <input type="month" id="post-date-input"
                                 class="w-full sm:w-1/2 px-4 py-2.5 rounded-xl bg-linen border border-sand focus:outline-none focus:ring-2 focus:ring-terracotta/40 text-sm">
                         </div>
 
@@ -591,16 +579,19 @@
 
         // --- UTILITAIRES DE DATE ET DE TRI ---
         function formatDateFR(isoStr) {
-            if (!isoStr) return new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-            const d = new Date(isoStr + 'T12:00:00');
+            if (!isoStr) return new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+            // Supporte YYYY-MM et YYYY-MM-DD
+            const normalized = isoStr.length === 7 ? isoStr + '-01T12:00:00' : isoStr + 'T12:00:00';
+            const d = new Date(normalized);
             if (isNaN(d.getTime())) return isoStr;
-            return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+            const formatted = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+            return formatted.charAt(0).toUpperCase() + formatted.slice(1);
         }
 
         function getTodayISO() {
             const d = new Date();
             const pad = n => String(n).padStart(2, '0');
-            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
         }
 
         function getSortedPosts() {
@@ -609,9 +600,13 @@
                 arr.sort((a, b) => (a.orderIndex ?? 999999) - (b.orderIndex ?? 999999));
             } else {
                 arr.sort((a, b) => {
-                    const ta = a.dateISO ? new Date(a.dateISO + 'T12:00:00').getTime() : (a.createdAt || 0);
-                    const tb = b.dateISO ? new Date(b.dateISO + 'T12:00:00').getTime() : (b.createdAt || 0);
-                    return tb - ta;
+                    const parseDate = (p) => {
+                        if (!p.dateISO) return p.createdAt || 0;
+                        const s = p.dateISO.length === 7 ? p.dateISO + '-01T12:00:00' : p.dateISO + 'T12:00:00';
+                        const t = new Date(s).getTime();
+                        return isNaN(t) ? (p.createdAt || 0) : t;
+                    };
+                    return parseDate(b) - parseDate(a);
                 });
             }
             return arr;
@@ -731,7 +726,7 @@
                         story,
                         includeInBook: true,
                         comments: [],
-                        createdAt: new Date(dateISO + 'T12:00:00').getTime()
+                        createdAt: new Date((dateISO.length === 7 ? dateISO + '-01' : dateISO) + 'T12:00:00').getTime()
                     };
 
                     if (window.savePostToCloud) {
@@ -1166,7 +1161,8 @@
             document.getElementById('post-fabric').value = post.fabric || '';
             document.getElementById('post-pattern').value = post.pattern || '';
             document.getElementById('post-story').value = post.story || '';
-            document.getElementById('post-date-input').value = post.dateISO || getTodayISO();
+            const rawDate = post.dateISO || getTodayISO();
+            document.getElementById('post-date-input').value = rawDate.slice(0, 7);
 
             uploadedImages = (post.images && post.images.length > 0) ? [...post.images] : (post.image ? [post.image] : []);
             renderImagesPreview();
@@ -1493,7 +1489,7 @@
                 if (!currentAuthUser) return;
                 try {
                     const postRef = doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId);
-                    await updateDoc(postRef, updatedFields);
+                    await setDoc(postRef, updatedFields, { merge: true });
                 } catch (err) {
                     console.error("Erreur lors de la mise à jour de la création :", err);
                 }
