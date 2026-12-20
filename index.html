@@ -263,15 +263,19 @@
 
                 <!-- Barre de tri (Date / Personnalisé) pour les Administrateurs -->
                 <div class="admin-only hidden flex flex-wrap items-center justify-between gap-3 bg-white/80 rounded-2xl border border-sand px-4 py-3 text-xs">
-                    <div class="flex items-center gap-2 text-stone-600">
+                    <div class="flex flex-wrap items-center gap-2 text-stone-600">
                         <i data-lucide="arrow-up-down" class="w-4 h-4 text-terracotta"></i>
                         <span class="font-medium">Ordre d'affichage :</span>
                         <select id="sort-mode-select" onchange="changeSortMode(this.value)" class="px-2.5 py-1.5 rounded-lg bg-linen border border-sand text-ink font-medium focus:outline-none focus:ring-2 focus:ring-terracotta/40">
-                            <option value="date">Par date (plus récent en premier)</option>
-                            <option value="custom">Ordre personnalisé (manuel)</option>
+                            <option value="date">Par date (chronologique)</option>
+                            <option value="custom">Ordre personnalisé (glisser-déposer)</option>
                         </select>
+                        <button type="button" id="layout-lock-btn" onclick="toggleLayoutLock()" class="hidden px-3 py-1.5 rounded-lg border text-xs font-medium transition flex items-center gap-1.5">
+                            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                            <span>Mise en page verrouillée</span>
+                        </button>
                     </div>
-                    <p id="sort-mode-hint" class="text-stone-400 italic">Passez en « Ordre personnalisé » pour déplacer les articles et mettre une pièce en avant.</p>
+                    <p id="sort-mode-hint" class="text-stone-400 italic">Passez en « Ordre personnalisé » pour glisser-déposer les articles.</p>
                 </div>
 
                 <!-- Grille des articles -->
@@ -747,6 +751,8 @@
         let activePostId = null;
         let pendingDeletePostId = null;
         let sortMode = 'date'; // 'date' | 'custom'
+        let isLayoutLocked = true; // Mise en page verrouillée par défaut pour éviter les déplacements accidentels
+        let draggedPostId = null;
         let uploadedImages = [];
         let contactImageDataUrl = '';
         let modalCurrentImages = [];
@@ -1227,9 +1233,17 @@
                                 includeInBook: true,
                                 comments: [],
                                 likes: [],
-                                orderIndex: posts.length,
+                                orderIndex: 0,
                                 createdAt: Date.now()
                             };
+                            // Décale l'ordre des articles existants pour placer le nouveau en tête
+                            const shiftUpdates = getSortedPosts().map((p, i) => {
+                                p.orderIndex = i + 1;
+                                return { id: p.id, orderIndex: i + 1 };
+                            });
+                            if (window.savePostsOrderToCloud && shiftUpdates.length > 0) {
+                                await window.savePostsOrderToCloud(shiftUpdates);
+                            }
                             if (window.savePostToCloud) {
                                 await window.savePostToCloud(newPost);
                             } else {
@@ -1748,7 +1762,7 @@
                 return;
             }
 
-            const canReorder = isEffectiveAdmin() && sortMode === 'custom' && activeCategory === 'Toutes' && !searchQuery;
+            const canReorder = isEffectiveAdmin() && sortMode === 'custom' && !isLayoutLocked && activeCategory === 'Toutes' && !searchQuery;
 
             grid.innerHTML = filtered.map((post, idx) => {
                 const imgs = (post.images && post.images.length > 0) ? post.images : [post.image];
@@ -1757,9 +1771,11 @@
                 cardImageIndices[post.id] = currentIdx;
 
                 return `
-                <article onclick="openPostModal('${post.id}')" class="group cursor-pointer bg-white rounded-3xl border border-sand overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition duration-300 flex flex-col">
+                <article onclick="openPostModal('${post.id}')"
+                    ${canReorder ? `draggable="true" ondragstart="handleDragStart(event, '${post.id}')" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, '${post.id}')" ondragend="handleDragEnd(event)"` : ''}
+                    class="group ${canReorder ? 'cursor-grab active:cursor-grabbing ring-2 ring-terracotta/30 border-dashed' : 'cursor-pointer'} bg-white rounded-3xl border border-sand overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition duration-300 flex flex-col">
                     <div class="relative aspect-[4/3] bg-sand overflow-hidden">
-                        <img id="card-img-${post.id}" src="${imgs[currentIdx]}" alt="${post.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                        <img id="card-img-${post.id}" src="${imgs[currentIdx]}" alt="${post.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500 pointer-events-none">
                         <span class="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/90 backdrop-blur text-[11px] font-medium text-ink shadow-sm">
                             ${post.category}
                         </span>
@@ -1776,14 +1792,9 @@
                         </span>
                         ` : ''}
                         ${canReorder ? `
-                        <div class="absolute top-3 right-3 flex items-center gap-1" onclick="event.stopPropagation()">
-                            <button type="button" onclick="movePost('${post.id}', -1, event)" ${idx === 0 ? 'disabled' : ''} class="w-8 h-8 rounded-full bg-white/95 hover:bg-terracotta hover:text-white disabled:opacity-40 text-ink shadow flex items-center justify-center transition" title="Déplacer avant">
-                                <i data-lucide="arrow-left" class="w-4 h-4"></i>
-                            </button>
-                            <button type="button" onclick="movePost('${post.id}', 1, event)" ${idx === filtered.length - 1 ? 'disabled' : ''} class="w-8 h-8 rounded-full bg-white/95 hover:bg-terracotta hover:text-white disabled:opacity-40 text-ink shadow flex items-center justify-center transition" title="Déplacer après">
-                                <i data-lucide="arrow-right" class="w-4 h-4"></i>
-                            </button>
-                        </div>
+                        <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-terracotta text-white text-[10px] font-medium shadow flex items-center gap-1 pointer-events-none">
+                            <i data-lucide="grip-vertical" class="w-3 h-3"></i> Glisser
+                        </span>
                         ` : ''}
                     </div>
                     <div class="p-5 flex-1 flex flex-col">
@@ -2315,66 +2326,78 @@
         }
 
         async function saveHomeTexts() {
-            const btn = document.querySelector('#invite-modal button[onclick="saveHomeTexts()"]');
-            const originalText = btn ? btn.textContent : 'Enregistrer les textes';
+            const welcomeText = document.getElementById('edit-welcome-text').value.trim();
+            const journalSubtitle = document.getElementById('edit-journal-subtitle').value.trim();
+            const journalTitle = document.getElementById('edit-journal-title').value.trim();
+            const instagramUrl = (document.getElementById('edit-instagram-url')?.value || '').trim();
+
+            homeTexts = {
+                welcomeText: welcomeText || homeTexts.welcomeText,
+                journalSubtitle: journalSubtitle || homeTexts.journalSubtitle,
+                journalTitle: journalTitle || homeTexts.journalTitle,
+                instagramUrl
+            };
+            applyHomeTexts();
+
             try {
-                if (btn) {
-                    btn.disabled = true;
-                    btn.textContent = 'Enregistrement...';
-                }
-                const welcomeText = document.getElementById('edit-welcome-text').value.trim();
-                const journalSubtitle = document.getElementById('edit-journal-subtitle').value.trim();
-                const journalTitle = document.getElementById('edit-journal-title').value.trim();
-                const instagramUrl = (document.getElementById('edit-instagram-url')?.value || '').trim();
-
-                homeTexts = {
-                    welcomeText: welcomeText || homeTexts.welcomeText,
-                    journalSubtitle: journalSubtitle || homeTexts.journalSubtitle,
-                    journalTitle: journalTitle || homeTexts.journalTitle,
-                    instagramUrl
-                };
-                applyHomeTexts();
-
                 if (window.saveHomeTextsToCloud) {
-                    const timeoutPromise = new Promise((_, reject) =>
-                        setTimeout(() => reject(new Error("Délai dépassé : vérifiez votre connexion ou les règles Firebase.")), 6000)
-                    );
-                    await Promise.race([window.saveHomeTextsToCloud(homeTexts), timeoutPromise]);
+                    await window.saveHomeTextsToCloud(homeTexts);
                 }
-                showSettingsToast("Textes et lien Instagram enregistrés !");
+                showSettingsToast("Textes enregistrés !");
             } catch (err) {
-                console.error("Erreur lors de la sauvegarde des textes :", err);
-                showSettingsToast("Impossible d'enregistrer : " + (err && err.message ? err.message : "vérifiez Firebase."), true);
-            } finally {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.textContent = originalText;
-                }
+                console.error("Erreur sauvegarde textes :", err);
+                showSettingsToast("Erreur lors de l'enregistrement des textes.", true);
             }
         }
 
         function exportBookPDF() {
             renderBook();
+            window.focus();
             setTimeout(() => {
                 try {
-                    window.focus();
                     window.print();
                 } catch (err) {
-                    console.error("Erreur d'impression / export PDF :", err);
-                    showSettingsToast("Votre navigateur a bloqué l'impression. Essayez Ctrl+P (ou Cmd+P).", true);
+                    console.error("Erreur impression PDF :", err);
                 }
             }, 150);
         }
 
-        // --- GESTION DU TRI PERSONNALISÉ (ORDRE MANUEL) ---
+        // --- GESTION DU TRI PERSONNALISÉ (GLISSER-DÉPOSER & VERROUILLAGE) ---
+        function updateLayoutLockUI() {
+            const btn = document.getElementById('layout-lock-btn');
+            const hint = document.getElementById('sort-mode-hint');
+            if (btn) {
+                btn.classList.toggle('hidden', sortMode !== 'custom');
+                if (isLayoutLocked) {
+                    btn.className = 'px-3 py-1.5 rounded-lg border border-sand bg-linen text-stone-600 hover:border-terracotta/50 text-xs font-medium transition flex items-center gap-1.5';
+                    btn.innerHTML = `<i data-lucide="lock" class="w-3.5 h-3.5"></i><span>Verrouillée (déverrouiller)</span>`;
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg border border-terracotta bg-terracotta text-white hover:bg-terracottaDark text-xs font-medium transition flex items-center gap-1.5 shadow-sm';
+                    btn.innerHTML = `<i data-lucide="unlock" class="w-3.5 h-3.5"></i><span>En édition (verrouiller)</span>`;
+                }
+            }
+            if (hint) {
+                if (sortMode !== 'custom') {
+                    hint.textContent = "Passez en « Ordre personnalisé » pour figer ou réorganiser votre mise en page.";
+                } else if (isLayoutLocked) {
+                    hint.textContent = "Mise en page verrouillée. Les nouveaux articles s'ajoutent en première position.";
+                } else {
+                    hint.textContent = "Glissez-déposez les cartes pour les réorganiser, puis cliquez sur « En édition (verrouiller) ».";
+                }
+            }
+            lucide.createIcons();
+        }
+
+        function toggleLayoutLock() {
+            isLayoutLocked = !isLayoutLocked;
+            updateLayoutLockUI();
+            renderPosts();
+        }
+
         async function changeSortMode(mode) {
             sortMode = mode === 'custom' ? 'custom' : 'date';
-            const hint = document.getElementById('sort-mode-hint');
-            if (hint) {
-                hint.textContent = sortMode === 'custom'
-                    ? "Utilisez les flèches sur les cartes (filtre « Toutes » sans recherche) pour réorganiser vos créations."
-                    : "Passez en « Ordre personnalisé » pour déplacer les articles et mettre une pièce en avant.";
-            }
+            if (sortMode === 'custom') isLayoutLocked = true;
+            updateLayoutLockUI();
             renderPosts();
             renderBook();
             if (window.saveSortModeToCloud) {
@@ -2386,16 +2409,41 @@
             }
         }
 
-        async function movePost(postId, delta, event) {
-            if (event) event.stopPropagation();
-            const sorted = getSortedPosts();
-            const idx = sorted.findIndex(p => p.id === postId);
-            const targetIdx = idx + delta;
-            if (idx === -1 || targetIdx < 0 || targetIdx >= sorted.length) return;
+        function handleDragStart(event, postId) {
+            draggedPostId = postId;
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', postId);
+            event.currentTarget.classList.add('opacity-50');
+        }
 
-            const temp = sorted[idx];
-            sorted[idx] = sorted[targetIdx];
-            sorted[targetIdx] = temp;
+        function handleDragOver(event) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+            event.currentTarget.classList.add('ring-terracotta', 'scale-[1.01]');
+        }
+
+        function handleDragLeave(event) {
+            event.currentTarget.classList.remove('ring-terracotta', 'scale-[1.01]');
+        }
+
+        function handleDragEnd(event) {
+            draggedPostId = null;
+            event.currentTarget.classList.remove('opacity-50', 'ring-terracotta', 'scale-[1.01]');
+        }
+
+        async function handleDrop(event, targetPostId) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('ring-terracotta', 'scale-[1.01]');
+            const sourceId = draggedPostId || event.dataTransfer.getData('text/plain');
+            if (!sourceId || sourceId === targetPostId) return;
+
+            const sorted = getSortedPosts();
+            const fromIdx = sorted.findIndex(p => p.id === sourceId);
+            const toIdx = sorted.findIndex(p => p.id === targetPostId);
+            if (fromIdx === -1 || toIdx === -1) return;
+
+            const [moved] = sorted.splice(fromIdx, 1);
+            sorted.splice(toIdx, 0, moved);
 
             const updates = sorted.map((p, i) => {
                 p.orderIndex = i;
@@ -2420,6 +2468,7 @@
             renderCategoriesUI();
             applyHomeTexts();
             applySiteLogo();
+            updateLayoutLockUI();
             renderPosts();
             renderBook();
             lucide.createIcons();
@@ -2477,6 +2526,7 @@
                 sortMode = data.sortMode;
                 const select = document.getElementById('sort-mode-select');
                 if (select) select.value = sortMode;
+                updateLayoutLockUI();
             }
         }
 
