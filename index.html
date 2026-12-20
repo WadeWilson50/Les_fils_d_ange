@@ -561,6 +561,43 @@
         <div id="lightbox-counter" class="absolute bottom-5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-white/15 text-white text-xs font-medium"></div>
     </div>
 
+    <!-- ==================== MODALE AJUSTEMENT / RECADRAGE DU LOGO ==================== -->
+    <div id="logo-crop-modal" class="no-print hidden fixed inset-0 z-[70] bg-ink/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl fade-in relative text-center">
+            <button type="button" onclick="closeLogoCropModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-sand/70 text-ink flex items-center justify-center hover:bg-sand transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+            <h3 class="font-serif text-xl font-semibold text-ink mb-1">Ajuster le logo</h3>
+            <p class="text-xs text-stone-500 mb-4">Déplacez l'image et zoomez pour la centrer dans le cercle.</p>
+
+            <!-- Aperçu circulaire interactif -->
+            <div class="flex justify-center mb-4">
+                <div class="relative w-56 h-56 rounded-full overflow-hidden border-4 border-sand bg-white shadow-inner cursor-move touch-none">
+                    <canvas id="logo-crop-canvas" width="448" height="448" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+
+            <!-- Contrôle du zoom -->
+            <div class="flex items-center gap-3 mb-5 px-2">
+                <i data-lucide="zoom-out" class="w-4 h-4 text-stone-400 shrink-0"></i>
+                <input id="logo-zoom-slider" type="range" min="0.4" max="3" step="0.02" value="1" class="flex-1 accent-[#C06C56] cursor-pointer">
+                <i data-lucide="zoom-in" class="w-4 h-4 text-stone-400 shrink-0"></i>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="centerLogoCrop()" class="px-3 py-2.5 rounded-xl bg-linen border border-sand text-xs text-stone-600 hover:bg-sand/60 transition">
+                    Centrer
+                </button>
+                <button type="button" onclick="closeLogoCropModal()" class="flex-1 py-2.5 rounded-xl border border-sand text-xs text-stone-600 hover:bg-sand/50 transition">
+                    Annuler
+                </button>
+                <button type="button" id="save-cropped-logo-btn" onclick="confirmLogoCrop()" class="flex-1 py-2.5 rounded-xl bg-terracotta hover:bg-terracottaDark text-white text-xs font-medium shadow transition">
+                    Enregistrer
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
         // --- ÉTAT DE L'APPLICATION ---
         // Administrateurs autorisés par adresse e-mail
@@ -785,151 +822,180 @@
 
                     const newComment = {
                         author: currentUser ? currentUser.name : 'Invitée',
-                        date: new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }),
+                        date: new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }),
                         text
                     };
-                    post.comments = [...(post.comments || []), newComment];
+
+                    if (!Array.isArray(post.comments)) post.comments = [];
+                    post.comments.push(newComment);
                     input.value = '';
 
                     openPostModal(activePostId);
                     renderPosts();
+
                     if (window.updatePostCommentsInCloud) {
-                        await window.updatePostCommentsInCloud(activePostId, post.comments);
+                        try {
+                            await window.updatePostCommentsInCloud(activePostId, post.comments);
+                        } catch (err) {
+                            console.error("Erreur lors de l'enregistrement du commentaire :", err);
+                        }
                     }
                 });
             }
 
-            // Soumission d'une nouvelle création ou mise à jour
-            document.getElementById('post-form').addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const statusEl = document.getElementById('post-form-status');
-                const submitBtn = document.getElementById('form-submit-btn');
-                const submitSpan = submitBtn ? submitBtn.querySelector('span') : null;
-                const originalLabel = submitSpan ? submitSpan.textContent : 'Enregistrer';
-
-                const showStatus = (msg, isError = false) => {
-                    if (!statusEl) return;
-                    statusEl.textContent = msg;
-                    statusEl.className = isError
-                        ? 'text-xs rounded-xl p-3 border bg-red-50 border-red-200 text-red-700'
-                        : 'text-xs rounded-xl p-3 border bg-emerald-50 border-emerald-200 text-emerald-700';
-                };
-
-                try {
-                    if (submitBtn) submitBtn.disabled = true;
-                    if (submitSpan) submitSpan.textContent = 'Enregistrement...';
-                    if (statusEl) statusEl.classList.add('hidden');
-
-                    const editingId = document.getElementById('editing-post-id').value;
-                    const title = document.getElementById('post-title').value.trim();
-                    const category = document.getElementById('post-category').value;
-                    const fabric = document.getElementById('post-fabric').value.trim() || 'Non précisé';
-                    const pattern = document.getElementById('post-pattern').value.trim() || 'Non précisé';
-                    const story = document.getElementById('post-story').value.trim();
-                    const dateISO = document.getElementById('post-date-input').value || getTodayISO();
-                    const formattedDate = formatDateFR(dateISO);
-
-                    if (!title) {
-                        showStatus("Veuillez renseigner un titre.", true);
-                        return;
-                    }
-
-                    if (editingId) {
-                        const existing = posts.find(p => p.id === editingId);
-                        if (!existing) {
-                            showStatus("Article introuvable. Veuillez recharger la page.", true);
-                            return;
-                        }
-                        const finalImages = uploadedImages.length > 0
-                            ? [...uploadedImages]
-                            : (existing.images && existing.images.length > 0 ? existing.images : [existing.image]);
-                        const updatedFields = {
-                            title,
-                            category,
-                            date: formattedDate,
-                            dateISO,
-                            fabric,
-                            pattern,
-                            story,
-                            image: finalImages[0],
-                            images: finalImages,
-                            includeInBook: existing.includeInBook ?? true,
-                            comments: Array.isArray(existing.comments) ? existing.comments : []
-                        };
-
-                        if (window.updatePostInCloud) {
-                            await window.updatePostInCloud(editingId, updatedFields);
-                        }
-                        Object.assign(existing, updatedFields);
-                        renderPosts();
-                        renderBook();
-                        showStatus("Modifications enregistrées !", false);
-                    } else {
-                        const defaultImg = `https://placehold.co/800x600/E6DDD0/4A3D31?text=${encodeURIComponent(title)}`;
-                        const finalImages = uploadedImages.length > 0 ? [...uploadedImages] : [defaultImg];
-                        const newPost = {
-                            title,
-                            category,
-                            date: formattedDate,
-                            dateISO,
-                            orderIndex: -1,
-                            fabric,
-                            pattern,
-                            image: finalImages[0],
-                            images: finalImages,
-                            story,
-                            includeInBook: true,
-                            comments: [],
-                            createdAt: new Date((dateISO.length === 7 ? dateISO + '-01' : dateISO) + 'T12:00:00').getTime()
-                        };
-
-                        if (window.savePostToCloud) {
-                            await window.savePostToCloud(newPost);
-                        } else {
-                            newPost.id = 'p' + Date.now();
-                            posts.unshift(newPost);
-                            renderPosts();
-                            renderBook();
-                        }
-                        showStatus("Création publiée !", false);
-                    }
-
-                    setTimeout(() => {
-                        resetPostForm();
-                        switchTab('blog');
-                    }, 400);
-                } catch (err) {
-                    console.error("Erreur lors de la sauvegarde :", err);
-                    showStatus("Impossible d'enregistrer : " + (err && err.message ? err.message : "vérifiez votre connexion ou les règles Firebase."), true);
-                } finally {
-                    if (submitBtn) submitBtn.disabled = false;
-                    if (submitSpan) submitSpan.textContent = originalLabel;
-                }
-            });
-
-            // Import d'un logo personnalisé (avec compression)
+            // Import d'un logo personnalisé (avec outil de recadrage et zoom)
             document.getElementById('logo-upload-input').addEventListener('change', async (e) => {
                 const file = e.target.files[0];
                 if (!file) return;
-                try {
-                    const compressed = await compressImageFile(file, 512, 0.8);
-                    if (!compressed) {
-                        showSettingsToast("Impossible de lire ce fichier image.");
-                        return;
-                    }
-                    customLogoDataUrl = compressed;
-                    applySiteLogo();
-                    if (window.saveLogoToCloud) {
-                        await window.saveLogoToCloud(customLogoDataUrl);
-                    }
-                    showSettingsToast("Logo enregistré avec succès !");
-                } catch (err) {
-                    console.error("Erreur lors de la sauvegarde du logo :", err);
-                    showSettingsToast("Erreur lors de l'enregistrement du logo : " + (err && err.message ? err.message : "vérifiez Firebase."));
-                } finally {
-                    e.target.value = '';
-                }
+                openLogoCropModal(file);
+                e.target.value = '';
             });
+
+            setupLogoCropInteractions();
+        }
+
+        // --- AJUSTEMENT / RECADRAGE DU LOGO ---
+        let logoCropImg = null;
+        let logoCropScale = 1;
+        let logoCropBaseScale = 1;
+        let logoCropOffsetX = 0;
+        let logoCropOffsetY = 0;
+        let isDraggingLogo = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+
+        function openLogoCropModal(file) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    logoCropImg = img;
+                    const canvasSize = 448;
+                    // Base scale : fait tenir l'image entière dans le cercle sans la couper
+                    logoCropBaseScale = Math.min(canvasSize / img.width, canvasSize / img.height);
+                    logoCropScale = 1;
+                    logoCropOffsetX = 0;
+                    logoCropOffsetY = 0;
+
+                    const slider = document.getElementById('logo-zoom-slider');
+                    if (slider) slider.value = '1';
+
+                    document.getElementById('logo-crop-modal').classList.remove('hidden');
+                    drawLogoCropCanvas();
+                    lucide.createIcons();
+                };
+                img.onerror = () => showSettingsToast("Impossible de lire ce fichier image.", true);
+                img.src = ev.target.result;
+            };
+            reader.onerror = () => showSettingsToast("Impossible de lire ce fichier image.", true);
+            reader.readAsDataURL(file);
+        }
+
+        function closeLogoCropModal() {
+            document.getElementById('logo-crop-modal').classList.add('hidden');
+            logoCropImg = null;
+        }
+
+        function centerLogoCrop() {
+            logoCropScale = 1;
+            logoCropOffsetX = 0;
+            logoCropOffsetY = 0;
+            const slider = document.getElementById('logo-zoom-slider');
+            if (slider) slider.value = '1';
+            drawLogoCropCanvas();
+        }
+
+        function drawLogoCropCanvas() {
+            const canvas = document.getElementById('logo-crop-canvas');
+            if (!canvas || !logoCropImg) return;
+            const ctx = canvas.getContext('2d');
+            const size = canvas.width;
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, size, size);
+
+            const drawW = logoCropImg.width * logoCropBaseScale * logoCropScale;
+            const drawH = logoCropImg.height * logoCropBaseScale * logoCropScale;
+            const x = (size - drawW) / 2 + logoCropOffsetX;
+            const y = (size - drawH) / 2 + logoCropOffsetY;
+
+            ctx.drawImage(logoCropImg, x, y, drawW, drawH);
+        }
+
+        function setupLogoCropInteractions() {
+            const canvas = document.getElementById('logo-crop-canvas');
+            const slider = document.getElementById('logo-zoom-slider');
+            if (!canvas || !slider) return;
+
+            slider.addEventListener('input', (e) => {
+                logoCropScale = parseFloat(e.target.value) || 1;
+                drawLogoCropCanvas();
+            });
+
+            const startDrag = (clientX, clientY) => {
+                isDraggingLogo = true;
+                dragStartX = clientX;
+                dragStartY = clientY;
+            };
+            const moveDrag = (clientX, clientY) => {
+                if (!isDraggingLogo) return;
+                const rect = canvas.getBoundingClientRect();
+                const ratio = canvas.width / (rect.width || 1);
+                logoCropOffsetX += (clientX - dragStartX) * ratio;
+                logoCropOffsetY += (clientY - dragStartY) * ratio;
+                dragStartX = clientX;
+                dragStartY = clientY;
+                drawLogoCropCanvas();
+            };
+            const endDrag = () => {
+                isDraggingLogo = false;
+            };
+
+            canvas.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+            window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+            window.addEventListener('mouseup', endDrag);
+
+            canvas.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    startDrag(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+            canvas.addEventListener('touchmove', (e) => {
+                if (isDraggingLogo && e.touches.length === 1) {
+                    e.preventDefault();
+                    moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: false });
+            window.addEventListener('touchend', endDrag);
+        }
+
+        async function confirmLogoCrop() {
+            const canvas = document.getElementById('logo-crop-canvas');
+            if (!canvas || !logoCropImg) return;
+            const btn = document.getElementById('save-cropped-logo-btn');
+            const originalText = btn ? btn.textContent : 'Enregistrer';
+            try {
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = 'Enregistrement...';
+                }
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                customLogoDataUrl = dataUrl;
+                applySiteLogo();
+                if (window.saveLogoToCloud) {
+                    await window.saveLogoToCloud(customLogoDataUrl);
+                }
+                closeLogoCropModal();
+                showSettingsToast("Logo ajusté et enregistré avec succès !");
+            } catch (err) {
+                console.error("Erreur lors de la sauvegarde du logo :", err);
+                showSettingsToast("Erreur lors de l'enregistrement du logo : " + (err && err.message ? err.message : "vérifiez Firebase."), true);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = originalText;
+                }
+            }
         }
 
         // --- COMPRESSION AUTOMATIQUE DES IMAGES ---
