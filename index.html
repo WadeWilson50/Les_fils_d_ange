@@ -11,34 +11,36 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Les Fils d'Ange">
     <meta name="application-name" content="Les Fils d'Ange">
+    <link rel="icon" id="site-favicon" type="image/png">
+    <link rel="apple-touch-icon" id="apple-touch-icon">
     <link rel="manifest" id="pwa-manifest-link">
     <!-- Chargement de Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Polices Google Fonts : Playfair Display (éditorial/chic) et Inter (lecture) -->
+    <!-- Chargement des icônes Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Polices Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-    <!-- Lucide Icons pour des icônes fines et élégantes -->
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     fontFamily: {
                         sans: ['Inter', 'sans-serif'],
-                        serif: ['Playfair Display', 'serif'],
+                        serif: ['Playfair Display', 'Georgia', 'serif']
                     },
                     colors: {
                         linen: '#FAF8F5',
-                        sand: '#F0EBE3',
+                        sand: '#EAE3D9',
                         terracotta: '#C06C56',
-                        terracottaDark: '#A05340',
-                        sage: '#7A8B7A',
-                        ink: '#2C2A29',
+                        terracottaDark: '#A35541',
+                        sage: '#6E7F6B',
+                        ink: '#2C2A29'
                     }
                 }
             }
-        }
+        };
     </script>
     <style>
         body {
@@ -825,78 +827,86 @@
         function getSortedPosts() {
             const arr = [...posts];
             if (sortMode === 'custom') {
-                arr.sort((a, b) => (a.orderIndex ?? 999999) - (b.orderIndex ?? 999999));
-            } else {
-                arr.sort((a, b) => {
-                    const parseDate = (p) => {
-                        if (!p.dateISO) return p.createdAt || 0;
-                        const s = p.dateISO.length === 7 ? p.dateISO + '-01T12:00:00' : p.dateISO + 'T12:00:00';
-                        const t = new Date(s).getTime();
-                        return isNaN(t) ? (p.createdAt || 0) : t;
-                    };
-                    return parseDate(b) - parseDate(a);
-                });
+                return arr.sort((a, b) => (a.orderIndex ?? 9999) - (b.orderIndex ?? 9999));
             }
-            return arr;
-        }
-
-        async function changeSortMode(mode) {
-            sortMode = mode;
-            const hint = document.getElementById('sort-mode-hint');
-            if (hint) {
-                hint.textContent = mode === 'custom'
-                    ? "Utilisez les flèches sur chaque carte pour réorganiser les créations."
-                    : "Passez en « Ordre personnalisé » pour déplacer les articles et mettre une pièce en avant.";
-            }
-            renderPosts();
-            renderBook();
-            if (window.saveSortModeToCloud) {
-                await window.saveSortModeToCloud(mode);
-            }
-        }
-
-        async function movePost(id, delta, event) {
-            if (event) event.stopPropagation();
-            const sorted = getSortedPosts();
-            const idx = sorted.findIndex(p => p.id === id);
-            const targetIdx = idx + delta;
-            if (idx === -1 || targetIdx < 0 || targetIdx >= sorted.length) return;
-
-            const temp = sorted[idx];
-            sorted[idx] = sorted[targetIdx];
-            sorted[targetIdx] = temp;
-
-            sorted.forEach((p, i) => {
-                p.orderIndex = i;
+            return arr.sort((a, b) => {
+                const dateA = a.dateISO || '';
+                const dateB = b.dateISO || '';
+                if (dateA && dateB && dateA !== dateB) return dateB.localeCompare(dateA);
+                return (b.createdAt || 0) - (a.createdAt || 0);
             });
-
-            renderPosts();
-            renderBook();
-
-            if (window.savePostsOrderToCloud) {
-                await window.savePostsOrderToCloud(sorted.map(p => ({ id: p.id, orderIndex: p.orderIndex })));
-            }
         }
 
-        // --- INITIALISATION ---
-        document.addEventListener('DOMContentLoaded', () => {
-            lucide.createIcons();
-            initPWAManifest();
-            const dateInput = document.getElementById('post-date-input');
-            if (dateInput && !dateInput.value) dateInput.value = getTodayISO();
-            applySiteLogo();
-            applyHomeTexts();
-            renderCategoriesUI();
-            setupEventListeners();
-            renderPosts();
-            renderBook();
-        });
+        // Génération dynamique du manifeste Web App (PWA) et des icônes PNG
+        let currentManifestBlobUrl = null;
+        function generateAppIconDataUrl(size = 192) {
+            return new Promise((resolve) => {
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
 
-        // Génération dynamique du manifeste Web App (PWA)
-        function initPWAManifest() {
+                if (customLogoDataUrl) {
+                    const img = new Image();
+                    img.crossOrigin = 'anonymous';
+                    img.onload = () => {
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(0, 0, size, size);
+                        const ratio = Math.max(size / img.width, size / img.height);
+                        const w = img.width * ratio;
+                        const h = img.height * ratio;
+                        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+                        resolve(canvas.toDataURL('image/png'));
+                    };
+                    img.onerror = () => {
+                        drawFallbackIcon(ctx, size);
+                        resolve(canvas.toDataURL('image/png'));
+                    };
+                    img.src = customLogoDataUrl;
+                } else {
+                    drawFallbackIcon(ctx, size);
+                    resolve(canvas.toDataURL('image/png'));
+                }
+            });
+        }
+
+        function drawFallbackIcon(ctx, size) {
+            const radius = size * 0.22;
+            ctx.fillStyle = '#C06C56';
+            ctx.beginPath();
+            ctx.moveTo(radius, 0);
+            ctx.lineTo(size - radius, 0);
+            ctx.quadraticCurveTo(size, 0, size, radius);
+            ctx.lineTo(size, size - radius);
+            ctx.quadraticCurveTo(size, size, size - radius, size);
+            ctx.lineTo(radius, size);
+            ctx.quadraticCurveTo(0, size, 0, size - radius);
+            ctx.lineTo(0, radius);
+            ctx.quadraticCurveTo(0, 0, radius, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = `600 ${Math.round(size * 0.56)}px Georgia, serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('A', size / 2, size / 2 + size * 0.04);
+        }
+
+        async function initPWAManifest() {
             const manifestLink = document.getElementById('pwa-manifest-link');
+            const faviconLink = document.getElementById('site-favicon');
+            const appleIconLink = document.getElementById('apple-touch-icon');
+
+            const [icon192, icon512] = await Promise.all([
+                generateAppIconDataUrl(192),
+                generateAppIconDataUrl(512)
+            ]);
+
+            if (faviconLink) faviconLink.href = icon192;
+            if (appleIconLink) appleIconLink.href = icon192;
+
             if (!manifestLink) return;
-            const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="48" fill="#C06C56"/><text x="96" y="122" font-size="96" text-anchor="middle" fill="#FFFFFF" font-family="Georgia, serif">A</text></svg>`;
             const manifest = {
                 name: "Les Fils d'Ange",
                 short_name: "Les Fils d'Ange",
@@ -906,11 +916,14 @@
                 background_color: "#FAF8F5",
                 theme_color: "#C06C56",
                 icons: [
-                    { src: "data:image/svg+xml," + encodeURIComponent(iconSvg), sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" }
+                    { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
+                    { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
                 ]
             };
+            if (currentManifestBlobUrl) URL.revokeObjectURL(currentManifestBlobUrl);
             const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-            manifestLink.href = URL.createObjectURL(blob);
+            currentManifestBlobUrl = URL.createObjectURL(blob);
+            manifestLink.href = currentManifestBlobUrl;
         }
 
         // --- GESTION DES CATÉGORIES PERSONNALISABLES ---
@@ -1482,6 +1495,7 @@
                 }
             });
             lucide.createIcons();
+            initPWAManifest();
         }
 
         function resetLogo() {
@@ -2351,6 +2365,65 @@
                 }
             }, 150);
         }
+
+        // --- GESTION DU TRI PERSONNALISÉ (ORDRE MANUEL) ---
+        async function changeSortMode(mode) {
+            sortMode = mode === 'custom' ? 'custom' : 'date';
+            const hint = document.getElementById('sort-mode-hint');
+            if (hint) {
+                hint.textContent = sortMode === 'custom'
+                    ? "Utilisez les flèches sur les cartes (filtre « Toutes » sans recherche) pour réorganiser vos créations."
+                    : "Passez en « Ordre personnalisé » pour déplacer les articles et mettre une pièce en avant.";
+            }
+            renderPosts();
+            renderBook();
+            if (window.saveSortModeToCloud) {
+                try {
+                    await window.saveSortModeToCloud(sortMode);
+                } catch (err) {
+                    console.error("Erreur sauvegarde du mode de tri :", err);
+                }
+            }
+        }
+
+        async function movePost(postId, delta, event) {
+            if (event) event.stopPropagation();
+            const sorted = getSortedPosts();
+            const idx = sorted.findIndex(p => p.id === postId);
+            const targetIdx = idx + delta;
+            if (idx === -1 || targetIdx < 0 || targetIdx >= sorted.length) return;
+
+            const temp = sorted[idx];
+            sorted[idx] = sorted[targetIdx];
+            sorted[targetIdx] = temp;
+
+            const updates = sorted.map((p, i) => {
+                p.orderIndex = i;
+                return { id: p.id, orderIndex: i };
+            });
+
+            renderPosts();
+            renderBook();
+
+            if (window.savePostsOrderToCloud) {
+                try {
+                    await window.savePostsOrderToCloud(updates);
+                } catch (err) {
+                    console.error("Erreur sauvegarde de l'ordre :", err);
+                }
+            }
+        }
+
+        // --- INITIALISATION AU CHARGEMENT DE LA PAGE ---
+        window.addEventListener('DOMContentLoaded', () => {
+            setupEventListeners();
+            renderCategoriesUI();
+            applyHomeTexts();
+            applySiteLogo();
+            renderPosts();
+            renderBook();
+            lucide.createIcons();
+        });
     </script>
 
     <!-- ==================== FIREBASE (AUTH GOOGLE & FIRESTORE) ==================== -->
