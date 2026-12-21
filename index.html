@@ -2410,18 +2410,67 @@
             if (allowedGuestEmails.length === 0) {
                 html += `<p class="text-xs text-stone-400 italic py-1">Aucune invitée ajoutée pour le moment.</p>`;
             } else {
-                html += allowedGuestEmails.map(email => `
-                    <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-sand text-xs">
-                        <span class="truncate text-stone-700">${email}</span>
-                        <button type="button" onclick="removeGuestEmail('${email}')" class="ml-2 shrink-0 text-stone-400 hover:text-red-600 transition" title="Retirer l'accès">
-                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                        </button>
+                html += allowedGuestEmails.map(email => {
+                    const safeEmail = email.replace(/'/g, "\\'");
+                    return `
+                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-sand text-xs">
+                        <span class="truncate text-stone-700 flex-1 min-w-0" title="${email}">${email}</span>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="shareInviteWhatsApp('${safeEmail}')" class="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition" title="Inviter via WhatsApp">
+                                <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" onclick="shareInviteEmail('${safeEmail}')" class="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 transition" title="Inviter via Gmail / Email">
+                                <i data-lucide="mail" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" onclick="copyInviteMessage('${safeEmail}')" class="p-1.5 rounded-lg bg-linen text-stone-500 hover:bg-sand/70 transition" title="Copier le message d'invitation">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" onclick="removeGuestEmail('${safeEmail}')" class="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 transition" title="Retirer l'accès">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
                     </div>
-                `).join('');
+                `;
+                }).join('');
             }
 
             list.innerHTML = html;
             lucide.createIcons();
+        }
+
+        function getInviteShareMessage(email) {
+            const url = window.location.href.split('#')[0].split('?')[0];
+            return `Bonjour ! ✨\n\nVous êtes invitée à découvrir mon espace privé de couture « Les Fils d'Ange ».\n\n🔗 Accéder au blog :\n${url}\n\n🔑 Pour vous connecter, utilisez simplement votre compte Google : ${email}\n\n📱 Pour l'installer comme une application sur votre téléphone :\n• iPhone (Safari) : appuyez sur le bouton Partager (carré avec flèche vers le haut) puis « Sur l'écran d'accueil ».\n• Android (Chrome) : appuyez sur les 3 points en haut à droite puis « Ajouter à l'écran d'accueil » ou « Installer l'application ».\n\nÀ très vite !`;
+        }
+
+        function shareInviteWhatsApp(email) {
+            const text = encodeURIComponent(getInviteShareMessage(email));
+            window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
+        }
+
+        function shareInviteEmail(email) {
+            const subject = encodeURIComponent("Invitation privée — Les Fils d'Ange");
+            const body = encodeURIComponent(getInviteShareMessage(email));
+            const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${subject}&body=${body}`;
+            window.open(gmailUrl, '_blank', 'noopener,noreferrer');
+        }
+
+        function copyInviteMessage(email) {
+            const text = getInviteShareMessage(email);
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showSettingsToast("Message d'invitation copié !");
+            } catch (err) {
+                console.error("Erreur copie :", err);
+                showSettingsToast("Impossible de copier le message.", true);
+            }
+            document.body.removeChild(textarea);
         }
 
         async function addGuestEmail(e) {
