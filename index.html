@@ -873,7 +873,8 @@
                 comments: []
             }
         ];
-        let posts = [...DEFAULT_POSTS];
+        let posts = [];
+        let isLoadingPosts = true;
 
         // --- UTILITAIRES DE DATE ET DE TRI ---
         function formatDateFR(isoStr) {
@@ -1821,6 +1822,14 @@
         // --- RENDU DU BLOG ---
         function renderPosts() {
             const grid = document.getElementById('posts-grid');
+            if (isLoadingPosts) {
+                grid.innerHTML = `<div class="col-span-full text-center py-16 text-stone-400 text-sm flex flex-col items-center gap-3">
+                    <i data-lucide="loader-2" class="w-6 h-6 animate-spin text-terracotta"></i>
+                    <span>Chargement de vos créations...</span>
+                </div>`;
+                lucide.createIcons();
+                return;
+            }
             const sorted = getSortedPosts();
             let filtered = activeCategory === 'Toutes'
                 ? sorted
@@ -2931,6 +2940,7 @@
 
             if (!unsubscribePosts) {
                 unsubscribePosts = onSnapshot(postsColRef, (snapshot) => {
+                    isLoadingPosts = false;
                     if (!snapshot.empty) {
                         posts = snapshot.docs.map(d => ({
                             id: d.id,
@@ -2939,11 +2949,12 @@
                             likes: Array.isArray(d.data().likes) ? d.data().likes : []
                         }));
                     } else {
-                        posts = [...DEFAULT_POSTS];
+                        posts = [];
                     }
                     renderPosts();
                     renderBook();
                 }, (err) => {
+                    isLoadingPosts = false;
                     console.error("Erreur écoute articles :", err);
                 });
             }
