@@ -807,7 +807,7 @@
         let searchQuery = '';
         let activePostId = null;
         let pendingDeletePostId = null;
-        let sortMode = 'date'; // 'date' | 'custom'
+        let sortMode = 'date'; // 'date' | 'featured' | 'custom'
         let isLayoutLocked = true; // Mise en page verrouillée par défaut pour éviter les déplacements accidentels
         let draggedPostId = null;
         let uploadedImages = [];
@@ -1807,9 +1807,10 @@
         }
 
         function isNewPost(post) {
-            if (!post || !post.createdAt) return false;
-            const fifteenDaysMs = 15 * 24 * 60 * 60 * 1000;
-            return (Date.now() - post.createdAt) <= fifteenDaysMs;
+            if (!post || !post.dateISO) return false;
+            const currentMonth = getTodayISO(); // Format YYYY-MM
+            const postMonth = String(post.dateISO).slice(0, 7);
+            return postMonth === currentMonth;
         }
 
         // --- RENDU DU BLOG ---
