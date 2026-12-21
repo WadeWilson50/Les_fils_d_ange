@@ -796,6 +796,8 @@
 
         // Liste des comptes Google invités autorisés (synchronisée avec Firebase)
         let allowedGuestEmails = [];
+        // Suivi des connexions par adresse e-mail : { email: { firstLoginAt, lastLoginAt, name } }
+        let guestLogins = {};
 
         let homeTexts = {
             welcomeText: "Un espace privé dédié au fil, aux tissus et aux créations sur mesure. L'accès se fait uniquement sur invitation.",
@@ -2505,6 +2507,13 @@
         }
 
         // --- MODALE INVITATIONS (COMPTES GOOGLE AUTORISÉS) ---
+        function formatLoginDate(timestamp) {
+            if (!timestamp) return '';
+            const d = new Date(timestamp);
+            if (isNaN(d.getTime())) return '';
+            return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+
         function renderAuthorizedEmails() {
             const list = document.getElementById('authorized-emails-list');
             if (!list) return;
@@ -2521,9 +2530,21 @@
             } else {
                 html += allowedGuestEmails.map(email => {
                     const safeEmail = email.replace(/'/g, "\\'");
+                    const loginInfo = guestLogins[email.toLowerCase()];
+                    const statusBadge = loginInfo && loginInfo.firstLoginAt
+                        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-medium" title="Dernière visite : ${formatLoginDate(loginInfo.lastLoginAt)}">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                            Connectée le ${formatLoginDate(loginInfo.firstLoginAt)}
+                           </span>`
+                        : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-100 text-stone-500 text-[10px] font-medium">
+                            En attente
+                           </span>`;
                     return `
                     <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-sand text-xs">
-                        <span class="truncate text-stone-700 flex-1 min-w-0" title="${email}">${email}</span>
+                        <div class="flex-1 min-w-0">
+                            <div class="truncate text-stone-700 font-medium" title="${email}">${email}</div>
+                            <div class="mt-1">${statusBadge}</div>
+                        </div>
                         <div class="flex items-center gap-1 shrink-0">
                             <button type="button" onclick="shareInviteWhatsApp('${safeEmail}')" class="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition" title="Inviter via WhatsApp">
                                 <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
@@ -2866,6 +2887,10 @@
                 allowedGuestEmails = data.allowedGuestEmails;
                 renderAuthorizedEmails();
             }
+            if (data.guestLogins && typeof data.guestLogins === 'object') {
+                guestLogins = data.guestLogins;
+                renderAuthorizedEmails();
+            }
             if (Array.isArray(data.categories) && data.categories.length > 0) {
                 customCategories = data.categories;
                 renderCategoriesUI();
@@ -2990,6 +3015,11 @@
                 role: isAdmin ? 'admin' : 'guest'
             };
 
+            // Enregistre la première connexion (et la dernière visite) pour les invitées
+            if (isGuest && window.recordGuestLogin) {
+                window.recordGuestLogin(email, currentUser.name);
+            }
+
             startCloudListeners();
             enterApp();
         });
@@ -3070,6 +3100,32 @@
         window.deleteRequestFromCloud = async (reqId) => {
             if (!auth.currentUser) return;
             await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'requests', reqId));
+        };
+
+        window.recordGuestLogin = async (email, name) => {
+            if (!auth.currentUser || !email) return;
+            const key = email.toLowerCase();
+            const now = Date.now();
+            try {
+                // Lit d'abord les données fraîches depuis Firestore pour ne jamais écraser les autres invitées
+                const snap = await getDoc(settingsDocRef);
+                const serverLogins = (snap.exists() && snap.data().guestLogins && typeof snap.data().guestLogins === 'object')
+                    ? snap.data().guestLogins
+                    : {};
+                const existing = serverLogins[key] || guestLogins[key] || {};
+                const updatedLogins = {
+                    ...serverLogins,
+                    [key]: {
+                        firstLoginAt: existing.firstLoginAt || now,
+                        lastLoginAt: now,
+                        name: name || existing.name || ''
+                    }
+                };
+                guestLogins = updatedLogins;
+                await setDoc(settingsDocRef, { guestLogins: updatedLogins }, { merge: true });
+            } catch (err) {
+                console.warn("Impossible d'enregistrer la date de connexion :", err);
+            }
         };
     </script>
 </body>
