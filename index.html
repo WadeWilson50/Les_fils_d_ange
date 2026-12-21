@@ -2868,10 +2868,12 @@
         const settingsDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
         const postsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'posts');
         const requestsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'requests');
+        const guestLoginsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'guestLogins');
 
         let unsubscribePosts = null;
         let unsubscribeSettings = null;
         let unsubscribeRequests = null;
+        let unsubscribeGuestLogins = null;
 
         function applySettingsData(data) {
             if (!data) return;
@@ -2888,7 +2890,7 @@
                 renderAuthorizedEmails();
             }
             if (data.guestLogins && typeof data.guestLogins === 'object') {
-                guestLogins = data.guestLogins;
+                guestLogins = { ...data.guestLogins, ...guestLogins };
                 renderAuthorizedEmails();
             }
             if (Array.isArray(data.categories) && data.categories.length > 0) {
@@ -2957,6 +2959,22 @@
                     console.error("Erreur écoute demandes :", err);
                 });
             }
+
+            if (!unsubscribeGuestLogins) {
+                unsubscribeGuestLogins = onSnapshot(guestLoginsColRef, (snapshot) => {
+                    const merged = { ...guestLogins };
+                    snapshot.docs.forEach(d => {
+                        const data = d.data();
+                        if (data && data.email) {
+                            merged[data.email.toLowerCase()] = data;
+                        }
+                    });
+                    guestLogins = merged;
+                    renderAuthorizedEmails();
+                }, (err) => {
+                    console.warn("Erreur écoute guestLogins :", err);
+                });
+            }
         }
 
         window.signInWithGoogle = async () => {
@@ -2977,6 +2995,7 @@
             if (unsubscribePosts) { unsubscribePosts(); unsubscribePosts = null; }
             if (unsubscribeSettings) { unsubscribeSettings(); unsubscribeSettings = null; }
             if (unsubscribeRequests) { unsubscribeRequests(); unsubscribeRequests = null; }
+            if (unsubscribeGuestLogins) { unsubscribeGuestLogins(); unsubscribeGuestLogins = null; }
             await signOut(auth);
         };
 
@@ -3107,24 +3126,39 @@
             const key = email.toLowerCase();
             const now = Date.now();
             try {
-                // Lit d'abord les données fraîches depuis Firestore pour ne jamais écraser les autres invitées
-                const snap = await getDoc(settingsDocRef);
-                const serverLogins = (snap.exists() && snap.data().guestLogins && typeof snap.data().guestLogins === 'object')
-                    ? snap.data().guestLogins
-                    : {};
-                const existing = serverLogins[key] || guestLogins[key] || {};
-                const updatedLogins = {
-                    ...serverLogins,
-                    [key]: {
-                        firstLoginAt: existing.firstLoginAt || now,
-                        lastLoginAt: now,
-                        name: name || existing.name || ''
-                    }
+                // 1. Tente d'abord dans la collection dédiée guestLogins (évite les conflits avec settings/site)
+                const loginDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'guestLogins', key);
+                const snap = await getDoc(loginDocRef);
+                const existing = snap.exists() ? snap.data() : (guestLogins[key] || {});
+                const entry = {
+                    email: key,
+                    firstLoginAt: existing.firstLoginAt || now,
+                    lastLoginAt: now,
+                    name: name || existing.name || ''
                 };
-                guestLogins = updatedLogins;
-                await setDoc(settingsDocRef, { guestLogins: updatedLogins }, { merge: true });
+                guestLogins[key] = entry;
+                await setDoc(loginDocRef, entry, { merge: true });
             } catch (err) {
-                console.warn("Impossible d'enregistrer la date de connexion :", err);
+                console.warn("Impossible d'enregistrer dans guestLogins, repli sur settings/site :", err);
+                try {
+                    const snap = await getDoc(settingsDocRef);
+                    const serverLogins = (snap.exists() && snap.data().guestLogins && typeof snap.data().guestLogins === 'object')
+                        ? snap.data().guestLogins
+                        : {};
+                    const existing = serverLogins[key] || guestLogins[key] || {};
+                    const updatedLogins = {
+                        ...serverLogins,
+                        [key]: {
+                            firstLoginAt: existing.firstLoginAt || now,
+                            lastLoginAt: now,
+                            name: name || existing.name || ''
+                        }
+                    };
+                    guestLogins = updatedLogins;
+                    await setDoc(settingsDocRef, { guestLogins: updatedLogins }, { merge: true });
+                } catch (err2) {
+                    console.error("Impossible d'enregistrer la date de connexion (vérifiez les règles Firestore) :", err2);
+                }
             }
         };
     </script>
