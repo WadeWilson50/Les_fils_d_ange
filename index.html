@@ -751,6 +751,38 @@
         <div id="lightbox-counter" class="absolute bottom-4 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/50 text-white text-xs font-medium">1 / 1</div>
     </div>
 
+    <!-- ==================== MODALE NOTIFICATION NOUVELLE CRÉATION (ADMIN) ==================== -->
+    <div id="notify-modal" class="no-print hidden fixed inset-0 z-[75] bg-ink/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl fade-in text-center relative">
+            <button type="button" onclick="closeNotifyModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-sand/70 text-ink flex items-center justify-center hover:bg-sand transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+            <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-terracotta/15 text-terracotta flex items-center justify-center">
+                <i data-lucide="bell-ring" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-serif text-2xl font-semibold text-ink mb-1">Prévenir vos invitées ?</h3>
+            <p class="text-xs text-stone-500 mb-4">Votre nouvelle création <strong id="notify-post-title" class="text-ink"></strong> est publiée ! Souhaitez-vous l'annoncer à vos proches ?</p>
+            <div class="space-y-2.5">
+                <button type="button" onclick="notifyViaGmail()" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition flex items-center justify-center gap-2 shadow-sm">
+                    <i data-lucide="mail" class="w-4 h-4"></i>
+                    <span>Envoyer par Gmail (en CCI)</span>
+                </button>
+                <button type="button" onclick="notifyViaWhatsApp()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition flex items-center justify-center gap-2 shadow-sm">
+                    <i data-lucide="message-circle" class="w-4 h-4"></i>
+                    <span>Partager sur WhatsApp</span>
+                </button>
+                <button type="button" onclick="copyNotifyMessage()" class="w-full py-2.5 px-4 rounded-xl bg-linen hover:bg-sand/70 text-ink border border-sand text-sm font-medium transition flex items-center justify-center gap-2">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                    <span>Copier le message</span>
+                </button>
+                <button type="button" onclick="closeNotifyModal()" class="w-full py-2 text-xs text-stone-400 hover:text-stone-600 transition">
+                    Plus tard
+                </button>
+            </div>
+            <div id="notify-toast" class="hidden text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2 mt-3">Message copié !</div>
+        </div>
+    </div>
+
     <script>
         // --- ÉTAT DE L'APPLICATION ---
         // Administrateurs autorisés par adresse e-mail
@@ -1300,6 +1332,9 @@
                             resetPostForm();
                             if (statusEl) statusEl.classList.add('hidden');
                             switchTab('blog');
+                            if (!editingId && !isHidden) {
+                                openNotifyModal(title, category);
+                            }
                         }, 700);
                     } catch (err) {
                         console.error("Erreur lors de l'enregistrement :", err);
@@ -2069,6 +2104,63 @@
         function closeDeleteConfirmModal() {
             pendingDeletePostId = null;
             document.getElementById('confirm-delete-modal').classList.add('hidden');
+        }
+
+        // --- NOTIFICATION NOUVELLE CRÉATION (GMAIL CCI & WHATSAPP) ---
+        let lastPublishedPostInfo = { title: '', category: '' };
+
+        function openNotifyModal(title, category) {
+            lastPublishedPostInfo = { title: title || 'Nouvelle création', category: category || '' };
+            const titleEl = document.getElementById('notify-post-title');
+            if (titleEl) titleEl.textContent = `« ${lastPublishedPostInfo.title} »`;
+            const toast = document.getElementById('notify-toast');
+            if (toast) toast.classList.add('hidden');
+            document.getElementById('notify-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeNotifyModal() {
+            document.getElementById('notify-modal').classList.add('hidden');
+        }
+
+        function getNotifyMessage() {
+            const url = window.location.href.split('#')[0].split('?')[0];
+            const cat = lastPublishedPostInfo.category ? ` (${lastPublishedPostInfo.category})` : '';
+            return `Bonjour à toutes ! ✨\n\nUne nouvelle création vient d'arriver sur « Les Fils d'Ange » :\n🧵 ${lastPublishedPostInfo.title}${cat}\n\n🔗 Découvrir la pièce et ses photos :\n${url}\n\nÀ très vite !`;
+        }
+
+        function notifyViaGmail() {
+            const subject = encodeURIComponent(`Nouvelle création sur Les Fils d'Ange : ${lastPublishedPostInfo.title}`);
+            const body = encodeURIComponent(getNotifyMessage());
+            const bcc = encodeURIComponent(allowedGuestEmails.join(','));
+            const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&bcc=${bcc}&su=${subject}&body=${body}`;
+            window.open(gmailUrl, '_blank', 'noopener,noreferrer');
+        }
+
+        function notifyViaWhatsApp() {
+            const text = encodeURIComponent(getNotifyMessage());
+            window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
+        }
+
+        function copyNotifyMessage() {
+            const text = getNotifyMessage();
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                const toast = document.getElementById('notify-toast');
+                if (toast) {
+                    toast.classList.remove('hidden');
+                    setTimeout(() => toast.classList.add('hidden'), 2500);
+                }
+            } catch (err) {
+                console.error("Erreur copie :", err);
+            }
+            document.body.removeChild(textarea);
         }
 
         async function confirmDeletePost() {
