@@ -1,4 +1,4 @@
-<!DOCTYPE html> 
+<!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
@@ -507,6 +507,11 @@
                             <span id="modal-like-count">0</span>
                             <span>J'aime</span>
                         </button>
+                        <span class="px-3 py-1.5 rounded-full bg-linen border border-sand text-xs font-medium text-stone-500 flex items-center gap-1.5" title="Nombre de vues">
+                            <i data-lucide="eye" class="w-4 h-4"></i>
+                            <span id="modal-views-count">0</span>
+                            <span>vue(s)</span>
+                        </span>
                     </div>
                     <div class="flex flex-wrap gap-3 text-xs text-stone-600 bg-linen p-3 rounded-xl border border-sand mb-4">
                         <span class="flex items-center gap-1.5"><i data-lucide="layers" class="w-3.5 h-3.5 text-terracotta"></i> <span id="modal-fabric"></span></span>
@@ -2001,8 +2006,11 @@
                         <h3 class="font-serif text-xl font-semibold text-ink group-hover:text-terracotta transition mb-2">${post.title}</h3>
                         <p class="text-sm text-stone-500 line-clamp-2 mb-4">${post.story}</p>
                         <div class="mt-auto pt-3 border-t border-sand flex items-center justify-between text-xs text-stone-500">
-                            <span class="truncate max-w-[55%]">${post.fabric}</span>
-                            <div class="flex items-center gap-3 shrink-0">
+                            <span class="truncate max-w-[45%]">${post.fabric}</span>
+<div class="flex items-center gap-3 shrink-0">
+    <span class="flex items-center gap-1 text-stone-400" title="Vues">
+        <i data-lucide="eye" class="w-3.5 h-3.5"></i> ${post.views || 0}
+    </span>
                                 <button type="button" onclick="toggleLike('${post.id}', event)" class="flex items-center gap-1 transition ${hasUserLiked(post) ? 'text-terracotta font-semibold' : 'text-stone-400 hover:text-terracotta'}" title="J'aime">
                                     <i data-lucide="heart" class="w-3.5 h-3.5 ${hasUserLiked(post) ? 'fill-[#C06C56]' : ''}"></i> ${(post.likes || []).length}
                                 </button>
@@ -2053,7 +2061,7 @@
         }
 
         function updateModalLikeUI(post) {
-            const btn = document.getElementById('modal-like-btn');
+			const btn = document.getElementById('modal-like-btn');
             const countEl = document.getElementById('modal-like-count');
             if (!btn || !countEl || !post) return;
             const liked = hasUserLiked(post);
@@ -2136,6 +2144,15 @@
             }
             document.getElementById('modal-story').textContent = post.story;
             updateModalLikeUI(post);
+			if (!isRealAdmin()) {
+    post.views = (post.views || 0) + 1;
+    if (window.incrementPostViewsInCloud) {
+        window.incrementPostViewsInCloud(id, post.views);
+    }
+    renderPosts();
+}
+const viewsEl = document.getElementById('modal-views-count');
+if (viewsEl) viewsEl.textContent = post.views || 0;
             const comments = Array.isArray(post.comments) ? post.comments : [];
             document.getElementById('modal-comments-count').textContent = comments.length;
 
@@ -3165,6 +3182,10 @@
             if (!auth.currentUser) return;
             await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId), { likes }, { merge: true });
         };
+		window.incrementPostViewsInCloud = async (postId, views) => {
+    if (!auth.currentUser) return;
+    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId), { views }, { merge: true });
+};
 
         window.saveCategoriesToCloud = async (categories) => {
             if (!auth.currentUser) return;
