@@ -1775,15 +1775,69 @@
             }
             grid.classList.remove('hidden');
             grid.innerHTML = uploadedImages.map((src, i) => `
-                <div class="relative rounded-xl overflow-hidden border-2 ${i === 0 ? 'border-terracotta' : 'border-sand'} bg-linen aspect-[4/3] group">
-                    <img src="${src}" alt="Aperçu ${i + 1}" class="w-full h-full object-contain">
-                    ${i === 0 ? `<span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-terracotta text-white text-[10px] font-medium shadow">Couverture</span>` : `<button type="button" onclick="setCoverImage(${i})" class="absolute bottom-1.5 left-1.5 right-1.5 py-1 rounded-lg bg-ink/75 hover:bg-terracotta text-white text-[10px] font-medium transition">Couverture ?</button>`}
+                <div draggable="true"
+                    ondragstart="handleImgDragStart(event, ${i})"
+                    ondragover="handleImgDragOver(event)"
+                    ondragleave="handleImgDragLeave(event)"
+                    ondrop="handleImgDrop(event, ${i})"
+                    ondragend="handleImgDragEnd(event)"
+                    class="relative rounded-xl overflow-hidden border-2 ${i === 0 ? 'border-terracotta' : 'border-sand'} bg-linen aspect-[4/3] group cursor-grab active:cursor-grabbing transition">
+                    <img src="${src}" alt="Aperçu ${i + 1}" class="w-full h-full object-contain pointer-events-none">
+                    ${i === 0 ? `<span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-terracotta text-white text-[10px] font-medium shadow">Couverture</span>` : `<span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-ink/70 text-white text-[10px] font-medium shadow">${i + 1}</span>`}
                     <button type="button" onclick="removeUploadedImage(${i})" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white/90 hover:bg-red-600 hover:text-white text-ink shadow flex items-center justify-center transition" title="Retirer">
                         <i data-lucide="x" class="w-3.5 h-3.5"></i>
                     </button>
+                    ${uploadedImages.length > 1 ? `
+                    <div class="absolute bottom-1.5 inset-x-1.5 flex items-center justify-between gap-1">
+                        <button type="button" onclick="moveUploadedImage(${i}, -1)" ${i === 0 ? 'disabled' : ''} class="w-6 h-6 rounded-full bg-white/90 hover:bg-terracotta hover:text-white disabled:opacity-30 text-ink shadow flex items-center justify-center transition" title="Déplacer à gauche">
+                            <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+                        </button>
+                        ${i > 0 ? `<button type="button" onclick="setCoverImage(${i})" class="px-2 py-0.5 rounded-full bg-ink/75 hover:bg-terracotta text-white text-[9px] font-medium transition shadow">Couverture</button>` : '<span></span>'}
+                        <button type="button" onclick="moveUploadedImage(${i}, 1)" ${i === uploadedImages.length - 1 ? 'disabled' : ''} class="w-6 h-6 rounded-full bg-white/90 hover:bg-terracotta hover:text-white disabled:opacity-30 text-ink shadow flex items-center justify-center transition" title="Déplacer à droite">
+                            <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    ` : ''}
                 </div>
             `).join('');
             lucide.createIcons();
+        }
+
+        function moveUploadedImage(index, delta) {
+            const target = index + delta;
+            if (target < 0 || target >= uploadedImages.length) return;
+            const [moved] = uploadedImages.splice(index, 1);
+            uploadedImages.splice(target, 0, moved);
+            renderImagesPreview();
+        }
+
+        let draggedImgIndex = null;
+        function handleImgDragStart(event, index) {
+            draggedImgIndex = index;
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', String(index));
+            event.currentTarget.classList.add('opacity-50');
+        }
+        function handleImgDragOver(event) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+            event.currentTarget.classList.add('ring-2', 'ring-terracotta');
+        }
+        function handleImgDragLeave(event) {
+            event.currentTarget.classList.remove('ring-2', 'ring-terracotta');
+        }
+        function handleImgDragEnd(event) {
+            draggedImgIndex = null;
+            event.currentTarget.classList.remove('opacity-50', 'ring-2', 'ring-terracotta');
+        }
+        function handleImgDrop(event, targetIndex) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('ring-2', 'ring-terracotta');
+            const fromIndex = draggedImgIndex !== null ? draggedImgIndex : parseInt(event.dataTransfer.getData('text/plain'), 10);
+            if (isNaN(fromIndex) || fromIndex === targetIndex) return;
+            const [moved] = uploadedImages.splice(fromIndex, 1);
+            uploadedImages.splice(targetIndex, 0, moved);
+            renderImagesPreview();
         }
 
         function setCoverImage(index) {
